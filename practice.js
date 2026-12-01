@@ -80,7 +80,7 @@ const modeDetails = {
 
 const HISTORY_KEY = 'eloquencePracticeHistory';
 const PROFILE_KEY = 'eloquencePracticeProfile';
-const DEFAULT_PROFILE = { goal: focusOptions[0], level: levels[0], voice: true, readReplies: true, theme: 'light', onDeviceCameraCoach: false };
+const DEFAULT_PROFILE = { goal: focusOptions[0], level: levels[0], voice: true, readReplies: true, theme: 'dark', themePreferenceSet: false, onDeviceCameraCoach: false };
 
 /* ============================================================================
  * 2. STATE & PERSISTENCE
@@ -97,7 +97,9 @@ function readStorage(key, fallback) {
   }
 }
 
-const profile = { ...DEFAULT_PROFILE, ...readStorage(PROFILE_KEY, {}) };
+const savedProfile = readStorage(PROFILE_KEY, {});
+const profile = { ...DEFAULT_PROFILE, ...savedProfile };
+if (!savedProfile.themePreferenceSet) profile.theme = DEFAULT_PROFILE.theme;
 let history = readStorage(HISTORY_KEY, []);
 if (!Array.isArray(history)) history = [];
 
@@ -752,10 +754,11 @@ function withA11y(viewName, renderFn) {
 function renderHome() {
   const recommended = nextScenario();
   const recent = history.slice(-3).reverse();
+  const isDark = profile.theme === 'dark';
   app.innerHTML = `
     <header class="app-header">
       <a class="brand" href="/" aria-label="Eloquence home"><span class="brand-mark">E</span><span>Eloquence<small>COMMUNICATION STUDIO</small></span></a>
-      <button class="settings-icon" type="button" id="settingsLink" aria-label="Practice settings" title="Practice settings">⚙</button>
+      <button class="settings-icon" type="button" id="themeToggle" aria-label="Dark mode" aria-pressed="${isDark}" title="${isDark ? 'Switch to light mode' : 'Switch to dark mode'}">${isDark ? '☀' : '☾'}</button>
     </header>
     <div class="dashboard">
       <div class="dashboard-main">
@@ -797,7 +800,13 @@ function renderHome() {
     navigate({ name: 'setup', skillId: entry.skillId });
   }));
   document.getElementById('openLibrary').addEventListener('click', () => navigate({ name: 'library' }, 'library'));
-  document.getElementById('settingsLink').addEventListener('click', () => navigate({ name: 'settings' }));
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    profile.theme = isDark ? 'light' : 'dark';
+    profile.themePreferenceSet = true;
+    persistProfile();
+    document.documentElement.dataset.theme = profile.theme;
+    renderHome();
+  });
   document.getElementById('viewAllProgress')?.addEventListener('click', () => navigate({ name: 'progress' }, 'progress'));
 }
 
@@ -2422,7 +2431,11 @@ function renderSettings() {
     profile.onDeviceCameraCoach = !profile.onDeviceCameraCoach; persistProfile(); renderSettings();
   });
   app.querySelectorAll('[data-theme-option]').forEach(button => button.addEventListener('click', () => {
-    profile.theme = button.dataset.themeOption; persistProfile(); renderSettings();
+    profile.theme = button.dataset.themeOption;
+    profile.themePreferenceSet = true;
+    persistProfile();
+    document.documentElement.dataset.theme = profile.theme;
+    renderSettings();
   }));
   document.getElementById('saveSettings').addEventListener('click', () => {
     profile.level = document.getElementById('defaultLevel').value;
