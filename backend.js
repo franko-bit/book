@@ -4,7 +4,6 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { Readable } from 'node:stream';
 import dotenv from 'dotenv';
-import cloudinary from 'cloudinary';
 import multer from 'multer';
 import crypto from 'crypto';
 import { PDFParse } from 'pdf-parse';
@@ -18,19 +17,12 @@ const introductionsDir = path.join(__dirname, 'introductions');
 fs.mkdirSync(uploadsDir, { recursive: true });
 fs.mkdirSync(introductionsDir, { recursive: true });
 
-cloudinary.v2.config({
-  cloud_name: process.env.CLOUDINARY_CLOUD_NAME || 'your_cloud_name',
-  api_key: process.env.CLOUDINARY_API_KEY || '',
-  api_secret: process.env.CLOUDINARY_API_SECRET || ''
-});
-
 const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
 const audioUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 25 * 1024 * 1024, files: 1 }
 });
-const cloudinaryEnabled = String(process.env.CLOUDINARY_ENABLED || 'true').toLowerCase() !== 'false';
 
 // Parse JSON bodies from the frontend
 app.use(express.json({ limit: '5mb' }));
@@ -503,7 +495,6 @@ function getGroqModelCandidates(requestedModel) {
 
 const TRANSLATION_LANGUAGE_CODES = new Set(['es', 'fr', 'de', 'it', 'pt', 'ru', 'zh', 'sw', 'rw']);
 const introductionJobs = new Set();
-const cloudinaryIntroductionJobs = new Set();
 const INTRODUCTION_PROMPT_VERSION = 10;
 
 function cleanIntroductionText(rawText) {
@@ -741,40 +732,6 @@ async function queueIntroductionForPdf(buffer, bookTitle) {
     introductionJobs.delete(bookId);
   }
   return bookId;
-}
-
-function queueCloudinaryBookIntroduction(book) {
-  if (!book?.secure_url || !book.public_id) {
-    console.warn(`⚠️ Cannot queue introduction for ${book?.title || 'Cloudinary book'}: missing file URL`);
-    return;
-  }
-  if (cloudinaryIntroductionJobs.has(book.public_id)) return;
-  cloudinaryIntroductionJobs.add(book.public_id);
-
-  void (async () => {
-    try {
-      const signedUrl = cloudinary.v2.utils.private_download_url(book.public_id, 'pdf', {
-        resource_type: book.resource_type || 'image',
-        type: 'upload',
-        secure: true
-      });
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
-
-      try {
-        const response = await fetch(signedUrl, { signal: controller.signal });
-        if (!response.ok) throw new Error(`Cloudinary returned ${response.status}`);
-        const buffer = Buffer.from(await response.arrayBuffer());
-        await queueIntroductionForPdf(buffer, book.title);
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    } catch (error) {
-      console.warn(`⚠️ Could not queue introduction for ${book.title}:`, error.message);
-    } finally {
-      cloudinaryIntroductionJobs.delete(book.public_id);
-    }
-  })();
 }
 
 app.get('/api/introductions/:bookId', (req, res) => {
@@ -1271,9 +1228,6 @@ function isPdfBuffer(buffer) {
 }
 
 app.post('/api/upload-book', upload.single('file'), async (req, res) => {
-  if (!cloudinaryEnabled) {
-    return res.status(503).json({ error: 'Cloudinary is temporarily disabled' });
-  }
   if (!req.file) {
     return res.status(400).json({ error: 'No file provided' });
   }
@@ -1289,46 +1243,22 @@ app.post('/api/upload-book', upload.single('file'), async (req, res) => {
     .replace(/[^a-zA-Z0-9-_]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'book';
 
-  console.log(`📚 Uploading book: ${fileName} as ${safeBaseName}`);
+  console.log(`📚 Saving book locally: ${fileName}`);
 
   try {
-    const result = await new Promise((resolve, reject) => {
-      const stream = cloudinary.v2.uploader.upload_stream(
-        {
-          resource_type: 'auto',
-          folder: 'book',
-          access_mode: 'public',
-          public_id: safeBaseName,
-          format: 'pdf',
-          use_filename: true,
-          unique_filename: false,
-          overwrite: true,
-          type: 'upload'
-        },
-        (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
-        }
-      );
-      stream.end(req.file.buffer);
-    });
-
-    console.log(`✅ Book uploaded to Cloudinary: ${result.public_id} (${result.format || 'pdf'})`);
-
     const localName = `${Date.now()}-${fileName}`;
     const localPath = path.join(uploadsDir, localName);
     fs.writeFileSync(localPath, req.file.buffer);
     console.log(`💾 Book saved locally: ${localName}`);
+
     const bookId = getBookIdFromBuffer(req.file.buffer);
     void queueIntroductionForPdf(req.file.buffer, fileName);
 
-    const cloudinaryUrl = result.secure_url;
-
     return res.json({
-      secure_url: cloudinaryUrl || `/api/files/${encodeURIComponent(localName)}`,
-      public_id: result.public_id || safeBaseName,
+      secure_url: `/api/files/${encodeURIComponent(localName)}`,
+      public_id: safeBaseName,
       book_id: bookId,
-      resource_type: result.resource_type || 'pdf',
+      resource_type: 'local',
       local_url: `/api/files/${encodeURIComponent(localName)}`
     });
   } catch (err) {
@@ -1365,15 +1295,14 @@ app.get('/api/health', (req, res) => {
 app.get('/api/env', (req, res) => {
   const key = process.env.GROQ_API_KEY || '';
   const nvidiaKey = process.env.NVIDIA_API_KEY || '';
-  const cloudKey = process.env.CLOUDINARY_CLOUD_NAME || '';
   res.json({ 
     groq_key_set: !!key,
     nvidia_key_set: !!nvidiaKey,
-    cloudinary_configured: cloudKey && cloudKey !== 'your_cloud_name'
+    cloudinary_configured: false
   });
 });
 
-// ===== CLOUDINARY BOOKS LIST =====
+// ===== LOCAL BOOKS LIST =====
 function getLocalBooks() {
   try {
     return fs.readdirSync(uploadsDir, { withFileTypes: true })
@@ -1568,111 +1497,12 @@ async function getExternalBooks() {
   return [...standardEbooks, ...gutenberg];
 }
 
-async function searchCloudinaryBooks() {
-  let result = null;
-  const expressions = ['folder="book"', 'folder:"book"', 'resource_type:pdf AND folder:"book"', 'folder:"book" AND format:pdf'];
-  let lastErr = null;
-
-  for (const expression of expressions) {
-    try {
-      result = await cloudinary.v2.search
-        .expression(expression)
-        .max_results(500)
-        .execute();
-      if (result) break;
-    } catch (err) {
-      lastErr = err;
-    }
-  }
-
-  if (!result) {
-    throw lastErr || new Error('Cloudinary search returned no result');
-  }
-
-  const validBooks = (result.resources || []).filter(file => {
-    const resourceType = file.resource_type || 'image';
-    const format = (file.format || '').toLowerCase();
-    const secureUrl = file.secure_url || '';
-    const publicId = file.public_id || '';
-    const isPdf = format === 'pdf' || /\.pdf$/i.test(secureUrl) || /\.pdf$/i.test(publicId);
-    const notStale = !!publicId && !!secureUrl && (resourceType === 'image' || resourceType === 'raw' || resourceType === 'document');
-    return isPdf && notStale;
-  });
-
-  console.log(`📚 Found ${validBooks.length} valid PDFs in Cloudinary`);
-  const books = validBooks.map(file => {
-    const resourceType = file.resource_type || 'image';
-    const format = file.format || 'pdf';
-    const publicId = file.public_id || 'book/untitled';
-    return {
-      title: publicId.split('/').pop() || 'Untitled',
-      author: 'Cloudinary',
-      public_id: publicId,
-      resource_type: resourceType,
-      format,
-      url: `/api/cloudinary-file/${encodeURIComponent(publicId)}/${encodeURIComponent(resourceType)}`,
-      secure_url: file.secure_url
-    };
-  });
-  books.forEach(queueCloudinaryBookIntroduction);
-  return books;
-}
-
-const fastCloudinaryBooks = { books: [], expiresAt: 0, loading: false, error: '' };
-
-function refreshFastCloudinaryBooks() {
-  if (fastCloudinaryBooks.loading) return;
-  fastCloudinaryBooks.loading = true;
-  fastCloudinaryBooks.error = '';
-  void searchCloudinaryBooks()
-    .then(books => {
-      fastCloudinaryBooks.books = books;
-      fastCloudinaryBooks.expiresAt = Date.now() + 60_000;
-    })
-    .catch(error => {
-      fastCloudinaryBooks.error = error.message;
-      fastCloudinaryBooks.expiresAt = Date.now() + 5_000;
-      console.error('Cloudinary library refresh failed:', error);
-    })
-    .finally(() => { fastCloudinaryBooks.loading = false; });
-}
-
 app.get('/api/cloudinary-books', async (req, res) => {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || '';
-  const apiKey = process.env.CLOUDINARY_API_KEY || '';
-  const apiSecret = process.env.CLOUDINARY_API_SECRET || '';
-  const includeCatalog = req.query.includeCatalog !== 'false';
-  const cloudinaryConfigured = cloudinaryEnabled && cloudName && cloudName !== 'your_cloud_name' && apiKey && apiSecret;
-
-  if (!includeCatalog) {
-    if (!cloudinaryConfigured) {
-      return res.json({ books: getLocalBooks(), loading: false, warning: 'Cloudinary not configured' });
-    }
-    if (req.query.refresh === 'true' && !fastCloudinaryBooks.loading) fastCloudinaryBooks.expiresAt = 0;
-    if (fastCloudinaryBooks.expiresAt <= Date.now()) refreshFastCloudinaryBooks();
-    return res.json({
-      books: [...fastCloudinaryBooks.books, ...getLocalBooks()],
-      loading: fastCloudinaryBooks.loading,
-      ...(fastCloudinaryBooks.error ? { error: fastCloudinaryBooks.error } : {})
-    });
+  if (req.query.includeCatalog === 'false') {
+    return res.json({ books: getLocalBooks(), loading: false });
   }
-
-  if (!cloudinaryConfigured) {
-    console.warn('⚠️ Cloudinary not configured; returning empty library list.');
-    const externalBooks = await getExternalBooks();
-    return res.json({ books: [...externalBooks, ...getLocalBooks()], warning: 'Cloudinary not configured' });
-  }
-
-  try {
-    const books = await searchCloudinaryBooks();
-    const externalBooks = await getExternalBooks();
-    res.json({ books: [...books, ...externalBooks, ...getLocalBooks()] });
-  } catch (err) {
-    const detail = err?.error?.message || err?.message || JSON.stringify(err || {});
-    console.error('❌ Cloudinary books fetch error:', detail);
-    const externalBooks = await getExternalBooks();
-    res.status(200).json({ books: [...externalBooks, ...getLocalBooks()], warning: 'Cloudinary search unavailable', details: detail });
-  }
+  const externalBooks = await getExternalBooks();
+  res.json({ books: [...externalBooks, ...getLocalBooks()] });
 });
 
 app.get('/api/public-books', async (_req, res) => {
@@ -1708,119 +1538,10 @@ app.get('/api/gutenberg-file', async (req, res) => {
   }
 });
 
-// ===== IMPROVED CLOUDINARY FILE PROXY WITH MULTIPLE STRATEGIES =====
-app.get('/api/cloudinary-file/:publicId/:resourceType?', async (req, res) => {
-  if (!cloudinaryEnabled) {
-    return res.status(503).json({ error: 'Cloudinary is temporarily disabled' });
-  }
-  try {
-    const publicId = decodeURIComponent(req.params.publicId);
-    const resourceTypeParam = req.params.resourceType ? decodeURIComponent(req.params.resourceType) : null;
-    console.log(`\n📄 [Cloudinary File Proxy] Fetching: ${publicId} (resourceType: ${resourceTypeParam || 'auto'})`);
-
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
-
-    if (!cloudName || cloudName === 'your_cloud_name') {
-      console.error('❌ CLOUDINARY_CLOUD_NAME not configured');
-      return res.status(500).json({
-        error: 'Cloudinary not configured on server',
-        hint: 'Set CLOUDINARY_CLOUD_NAME environment variable'
-      });
-    }
-
-    const resourceTypes = Array.from(new Set([resourceTypeParam, 'image', 'raw', 'document', 'auto'].filter(Boolean)));
-    const normalizedPublicIds = Array.from(new Set([
-      publicId,
-      publicId.replace(/\.[^.]+$/i, ''),
-      publicId.endsWith('.pdf') ? publicId : `${publicId}.pdf`,
-      publicId.endsWith('.pdf') ? publicId.replace(/\.pdf$/i, '') : publicId
-    ].filter(Boolean)));
-
-    const sendBuffer = async (buffer, source) => {
-      console.log(`  ✅ ${source} succeeded! (${buffer.length} bytes)`);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Length', buffer.length);
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-      res.setHeader('Accept-Ranges', 'bytes');
-      return res.send(buffer);
-    };
-
-    let resource = null;
-    if (apiKey && apiSecret) {
-      try {
-        resource = await cloudinary.v2.api.resource(publicId, { type: 'upload' });
-      } catch (err) {
-        console.warn(`  ⚠️ Lookup by publicId failed: ${err.message}`);
-      }
-    }
-
-    const downloadType = resource?.resource_type || resourceTypeParam || 'image';
-    const signedUrl = cloudinary.v2.utils.private_download_url(publicId, 'pdf', {
-      resource_type: downloadType,
-      type: 'upload',
-      secure: true
-    });
-
-    const candidateUrls = [signedUrl];
-    if (resource?.secure_url) {
-      candidateUrls.push(resource.secure_url);
-    }
-    for (const resourceType of resourceTypes) {
-      for (const publicPath of normalizedPublicIds) {
-        candidateUrls.push(`https://res.cloudinary.com/${cloudName}/${resourceType}/upload/${publicPath}`);
-      }
-    }
-    const uniqueUrls = Array.from(new Set(candidateUrls));
-
-    for (const url of uniqueUrls) {
-      try {
-        console.log(`  📍 Fetching candidate URL: ${url.substring(0, 120)}...`);
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-        const response = await fetch(url, {
-          signal: controller.signal,
-          headers: { 'User-Agent': 'Mozilla/5.0 (Book Reader)' }
-        });
-        clearTimeout(timeoutId);
-
-        if (response.ok) {
-          const arrayBuffer = await response.arrayBuffer();
-          const buffer = Buffer.from(arrayBuffer);
-          const sourceLabel = url === signedUrl ? 'Signed Cloudinary URL' : 'Direct Cloudinary URL';
-          return await sendBuffer(buffer, sourceLabel);
-        }
-
-        console.warn(`  ⚠️ Candidate failed: HTTP ${response.status} for ${url.substring(0, 100)}`);
-      } catch (err) {
-        console.warn(`  ⚠️ Candidate error: ${err.message}`);
-      }
-    }
-
-    console.error(`\n❌ ALL STRATEGIES FAILED for ${publicId}`);
-    return res.status(502).json({
-      error: 'Unable to fetch file from Cloudinary',
-      hint: 'The file exists but cannot be downloaded. Try re-uploading the PDF.',
-      publicId,
-      resourceTypesTried: resourceTypes,
-      candidateCount: uniqueUrls.length
-    });
-  } catch (err) {
-    console.error('💥 Cloudinary file fetch error:', err.message);
-    res.status(500).json({
-      error: 'Server error fetching from Cloudinary',
-      details: err.message
-    });
-  }
-});
-
 app.listen(PORT, () => {
   console.log(`\n🚀 Server listening on http://localhost:${PORT}`);
   console.log(`\n✅ Configuration Check:`);
   console.log(`   - GROQ_API_KEY: ${process.env.GROQ_API_KEY ? '✓ Set' : '✗ Not set'}`);
   console.log(`   - NVIDIA_API_KEY: ${process.env.NVIDIA_API_KEY ? '✓ Set' : '✗ Not set'}`);
-  console.log(`   - CLOUDINARY_CLOUD_NAME: ${process.env.CLOUDINARY_CLOUD_NAME ? '✓ Set' : '✗ Not set'}`);
-  console.log(`   - CLOUDINARY_API_KEY: ${process.env.CLOUDINARY_API_KEY ? '✓ Set' : '✗ Not set'}`);
-  console.log(`   - CLOUDINARY_API_SECRET: ${process.env.CLOUDINARY_API_SECRET ? '✓ Set' : '✗ Not set'}\n`);
+  console.log(`   - Cloudinary: DISABLED\n`);
 });

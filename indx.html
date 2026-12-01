@@ -2978,35 +2978,6 @@ async function getBookIntroductionId(pdfData) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function uploadPdfToCloudinary(file) {
-  if (!file) return null;
-
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const response = await fetch('/api/upload-book', {
-      method: 'POST',
-      body: formData
-    });
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.error || `Upload failed: ${response.status}`);
-    }
-
-    const data = await response.json();
-    if (data.secure_url) {
-      pdfState.cloudUrl = data.secure_url;
-      return data.secure_url;
-    }
-    return null;
-  } catch (err) {
-    console.warn('Cloudinary upload unavailable:', err.message);
-    return null;
-  }
-}
-
 async function loadPdfDocument(file) {
   if (!file || !(await isPdfFile(file))) {
     showToast('Please choose a valid PDF file.', 'error');
@@ -3031,7 +3002,6 @@ async function loadPdfDocument(file) {
     pdfState.pageHtml = new Array(pdfDoc.numPages).fill('');
     pdfState.pageText = new Array(pdfDoc.numPages).fill('');
     pdfState.title = file.name;
-    pdfState.cloudUrl = '';
     const bookSummary = $('bookSummary');
     if (bookSummary) bookSummary.hidden = true;
 
@@ -3050,11 +3020,6 @@ async function loadPdfDocument(file) {
     document.body.classList.remove('chat-home');
 
     addRecentFile(file.name, (file.size / 1024).toFixed(0) + ' KB');
-
-    const uploadedUrl = await uploadPdfToCloudinary(file);
-    if (uploadedUrl) {
-      showToast('PDF uploaded to Cloudinary', 'success', 1500);
-    }
 
     await preparePdfPagesForScroll(pdfDoc);
     pdfState.bookId = await getBookIntroductionId(new Uint8Array(arrayBuffer));
@@ -3359,46 +3324,6 @@ function initChapterList() {
 function openChapterModal() { $('chapterModal').classList.add('active'); }
 function closeChapterModal() { $('chapterModal').classList.remove('active'); }
 
-function showCloudinaryRefreshNotice(book, errorMessage = '') {
-  const libraryBooks = $('libraryBooks');
-  if (!libraryBooks) return;
-
-  const staleMessage = errorMessage ? `Details: ${escapeHtml(errorMessage)}` : 'The original Cloudinary file is stale, invalid, or inaccessible.';
-  const notice = document.createElement('div');
-  notice.className = 'cloudinary-refresh-notice';
-  notice.style.cssText = 'margin: 0 0 12px; padding: 14px 16px; border: 1px solid #f59e0b; background: #fff7ed; border-radius: 12px; color: #7c2d12;';
-  notice.innerHTML = `
-    <div style="font-weight:700; font-size:14px; margin-bottom:6px;">Stale Cloudinary file detected</div>
-    <div style="font-size:13px; line-height:1.5; margin-bottom:8px;">
-      This book cannot open because the stored Cloudinary file is stale, invalid, or not a real PDF. Upload a fresh PDF to replace it.
-    </div>
-    <div style="font-size:12px; color:#9a4d00; margin-bottom:10px;">${staleMessage}</div>
-    <div style="display:flex; gap:8px; flex-wrap:wrap;">
-      <button id="cloudinaryRefreshUploadBtn" style="padding:8px 12px; border:none; background:#b45309; color:#fff; border-radius:8px; cursor:pointer; font-weight:600;">Re-upload fresh PDF</button>
-      <button id="cloudinaryRefreshListBtn" style="padding:8px 12px; border:none; background:#f3f4f6; color:#374151; border-radius:8px; cursor:pointer; font-weight:600;">Refresh list</button>
-    </div>
-  `;
-
-  libraryBooks.prepend(notice);
-
-  const uploadBtn = document.getElementById('cloudinaryRefreshUploadBtn');
-  if (uploadBtn) {
-    uploadBtn.addEventListener('click', () => {
-      closeLibraryModal();
-      const uploadInput = $('uploadFileInput');
-      if (uploadInput) {
-        uploadInput.click();
-      }
-      showToast('Select a fresh PDF to replace the stale Cloudinary book.', 'info', 6000);
-    });
-  }
-
-  const listBtn = document.getElementById('cloudinaryRefreshListBtn');
-  if (listBtn) {
-    listBtn.addEventListener('click', () => loadGutendexBooks());
-  }
-}
-
 // ===== LIBRARY - EDITORIAL CATALOG =====
 const bookLogos = ['KOD', 'Kaom', 'MOD', 'MONAN', 'R*SE', 'Drople', 'Aquat', 'Cosem', 'GoFee', 'CÖFFEE', 'ONONS', 'FASO', 'Goodit', 'ecostar', 'MOON', 'Kaom'];
 let libraryBooksCache = null;
@@ -3428,7 +3353,7 @@ async function loadGutendexBooks(searchQuery = '', categoryFilter = $('libraryCa
 
     return renderLibraryBooks(libraryBooksCache, searchQuery, categoryFilter, silent);
   } catch (err) {
-    console.error('Cloudinary books error:', err);
+    console.error('Library books error:', err);
     if (!silent) {
       $('libraryBooks').innerHTML = `<div class="library-empty">Unable to load the library. ${escapeHtml(err.message)}</div>`;
       updateLibraryCount(0, 0);
@@ -3502,7 +3427,7 @@ async function loadLibraryBook(book) {
   });
   const loadPromise = book?.source === 'Standard Ebooks' || book?.source === 'Project Gutenberg'
     ? loadStandardEbook(book)
-    : loadCloudinaryBook(book);
+    : loadLocalBook(book);
   await loadPromise;
 
   if (book?.title && book?.author) {
@@ -3599,20 +3524,16 @@ async function loadStandardEbook(book) {
   }
 }
 
-async function loadCloudinaryBook(book) {
+async function loadLocalBook(book) {
   try {
     showToast(`Loading ${book.title}...`, 'info');
 
-    const resourceType = book.resource_type || 'raw';
-    const fileUrl = book.url || `/api/cloudinary-file/${encodeURIComponent(book.public_id || book.title)}/${encodeURIComponent(resourceType)}`;
+    const fileUrl = book.url || `/api/files/${encodeURIComponent(book.title)}`;
 
     const response = await fetch(fileUrl);
     if (!response.ok) {
-      const statusText = `${response.status} ${response.statusText}`.trim();
-      const staleHint = `Cloudinary returned ${statusText}. Try re-uploading the PDF.`;
-      showCloudinaryRefreshNotice(book, staleHint);
       showToast('Could not load this file. Try uploading a fresh PDF.', 'error', 7000);
-      throw new Error(staleHint);
+      throw new Error(`Local file returned ${response.status}`);
     }
 
     const arrayBuffer = await response.arrayBuffer();
@@ -3622,10 +3543,8 @@ async function loadCloudinaryBook(book) {
     try {
       doc = await pdfjsLib.getDocument({ data: uint8Array }).promise;
     } catch (pdfErr) {
-      const pdfHint = `PDF parsing failed: ${pdfErr.message}`;
-      showCloudinaryRefreshNotice(book, pdfHint);
       showToast('This file is not a valid PDF. Upload a different file.', 'error', 7000);
-      throw new Error(pdfHint);
+      throw new Error(`PDF parsing failed: ${pdfErr.message}`);
     }
 
     pdfState.doc = doc;
@@ -3664,8 +3583,8 @@ async function loadCloudinaryBook(book) {
     closeLibraryModal();
     showToast(`Loaded: ${book.title}`, 'success', 2000);
   } catch (err) {
-    console.error('Cloudinary book load error:', err);
-    if (!String(err.message).includes('Cloudinary returned') && !String(err.message).includes('PDF parsing failed')) {
+    console.error('Local book load error:', err);
+    if (!String(err.message).includes('Local file returned') && !String(err.message).includes('PDF parsing failed')) {
       showToast(`Failed to load book: ${err.message}`, 'error');
     }
   }
