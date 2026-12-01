@@ -1742,14 +1742,6 @@ body.dark .mobile-paragraph-menu-divider {
   </style>
   <link rel="stylesheet" href="/reader-theme.css">
   <style>
-    body:not(.voice-only-mode) .chat-home-content,
-    body:not(.voice-only-mode) .sidebar-left,
-    body:not(.voice-only-mode) .sidebar-right,
-    body:not(.voice-only-mode) .mobile-bottom-nav,
-    body:not(.voice-only-mode) .mobile-menu-drawer,
-    body:not(.voice-only-mode) .mobile-menu-drawer-overlay,
-    body:not(.voice-only-mode) .mobile-paragraph-menu,
-    body:not(.voice-only-mode) .selection-toolbar { display: none !important; }
     body.reader-only { overflow: hidden; }
     body.reader-only .container { height: 100vh; height: 100dvh; }
     body.reader-only .sidebar-left,
@@ -3418,6 +3410,34 @@ function renderLibraryBooks(allBooks, searchQuery = '', categoryFilter = 'all', 
     if (!silent) showToast(`Loaded ${filteredBooks.length} of ${allBooks.length} books. Introductions are generating in the background.`, 'success', 2500);
 }
 
+const BOOK_FILE_CACHE = 'eloquence-book-files-v1';
+
+async function fetchBookFile(url) {
+  let bookCache = null;
+  const cacheKey = new URL(url, window.location.href).href;
+
+  if ('caches' in window) {
+    try {
+      bookCache = await caches.open(BOOK_FILE_CACHE);
+      const cachedResponse = await bookCache.match(cacheKey);
+      if (cachedResponse) return cachedResponse;
+    } catch (error) {
+      console.warn('[Book Reader] Browser book cache unavailable:', error.message);
+      bookCache = null;
+    }
+  }
+
+  const response = await fetch(url, { cache: 'no-store' });
+  if (response.ok && bookCache) {
+    try {
+      await bookCache.put(cacheKey, response.clone());
+    } catch (error) {
+      console.warn('[Book Reader] Book could not be saved to browser cache:', error.message);
+    }
+  }
+  return response;
+}
+
 async function loadLibraryBook(book) {
   console.info('[Book Reader] Book summary', {
     title: book?.title || 'Untitled book',
@@ -3465,7 +3485,7 @@ async function loadLibraryBook(book) {
 async function loadStandardEbook(book) {
   try {
     showToast(`Loading ${book.title}...`, 'info');
-    const response = await fetch(book.url, { cache: 'no-store' });
+    const response = await fetchBookFile(book.url);
     if (!response.ok) throw new Error(`Standard Ebooks returned ${response.status}`);
     const markup = await response.text();
     const documentContent = new DOMParser().parseFromString(markup, book.format === 'text' ? 'text/html' : 'application/xhtml+xml');
@@ -3530,7 +3550,7 @@ async function loadLocalBook(book) {
 
     const fileUrl = book.url || `/api/files/${encodeURIComponent(book.title)}`;
 
-    const response = await fetch(fileUrl);
+    const response = await fetchBookFile(fileUrl);
     if (!response.ok) {
       showToast('Could not load this file. Try uploading a fresh PDF.', 'error', 7000);
       throw new Error(`Local file returned ${response.status}`);
