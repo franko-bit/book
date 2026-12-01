@@ -2360,7 +2360,7 @@ function renderBookReader(book) {
         <button class="btn alt" type="button" id="closeBookReader">← Library</button>
         <strong title="${escapeHtml(title)}">${escapeHtml(title)}</strong>
       </header>
-      <iframe title="Read ${escapeHtml(title)}" src="/indx.html"></iframe>
+      <iframe title="Read ${escapeHtml(title)}" src="/indx.html?embeddedReader=1"></iframe>
     </section>`;
   document.getElementById('closeBookReader').addEventListener('click', () => navigate({ name: 'library' }, 'library'));
 }

@@ -1742,6 +1742,7 @@ body.dark .mobile-paragraph-menu-divider {
   </style>
   <link rel="stylesheet" href="/reader-theme.css">
   <style>
+    body.embedded-reader .sidebar-left { display: none !important; }
     body.reader-only { overflow: hidden; }
     body.reader-only .container { height: 100vh; height: 100dvh; }
     body.reader-only .sidebar-left,
@@ -1760,6 +1761,9 @@ body.dark .mobile-paragraph-menu-divider {
 </head>
 <body>
 <script>
+  if (new URLSearchParams(window.location.search).get('embeddedReader') === '1') {
+    document.body.classList.add('embedded-reader');
+  }
   if (new URLSearchParams(window.location.search).get('readerOnly') === '1') {
     document.body.classList.remove('chat-home');
     document.body.classList.add('reader-only');
