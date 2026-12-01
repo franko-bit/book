@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Book Reader · AI Companion</title>
+  <title>Speak & Learn · AI Companion</title>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     /* ===== EDITORIAL DESIGN SYSTEM TOKENS ===== */
@@ -224,6 +224,7 @@ body.dark .header-bar {
 body.dark .book-title { color: var(--text-primary); }
 .reading-stats { display: flex; gap: 20px; font-size: 13px; color: var(--text-secondary); }
 body.dark .reading-stats { color: var(--text-secondary); }
+.header-actions { display: flex; align-items: center; gap: 12px; }
 
 .reader-container { flex: 1; display: flex; overflow: hidden; }
 .reader-area {
@@ -955,6 +956,8 @@ body.dark .modal-close { color: #b0a89c; }
 }
 .library-modal .modal::before { content: ''; display: block; height: 5px; flex: 0 0 5px; background: var(--accent); }
 .library-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 38px 52px 24px; }
+.library-header .library-upload-btn { min-height: 38px; margin-left: auto; padding: 0 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px 'Inter', sans-serif; cursor: pointer; }
+.library-header .library-upload-btn:hover { background: var(--spectrum-blue-500); }
 .library-header .modal-title { margin: 0; font-family: 'EB Garamond', serif; font-size: clamp(2.3rem, 5vw, 4rem); font-weight: 500; line-height: .9; letter-spacing: -.045em; }
 .library-eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .library-count { min-width: auto; padding: 0 0 4px; border-radius: 0; background: none; color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
@@ -977,6 +980,7 @@ body.dark .library-count { background: none; color: var(--text-muted); }
 .gutendex-book .book-index { position: absolute; top: 18px; right: 18px; color: var(--text-muted); font: 500 12px 'EB Garamond', serif; }
 .gutendex-book .book-mark { position: absolute; top: 0; left: 25px; width: 19px; height: 33px; background: var(--accent-light); opacity: .85; }
 .gutendex-book .book-mark::after { content: ''; position: absolute; bottom: -1px; width: 0; height: 0; border-left: 9.5px solid transparent; border-right: 9.5px solid transparent; border-bottom: 8px solid var(--cream-bg); }
+.gutendex-book .book-source-badge { display: inline-flex; position: absolute; top: 16px; left: 54px; max-width: calc(100% - 86px); padding: 4px 7px; border: 1px solid var(--border-color); color: var(--text-muted); font: 700 9px/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gutendex-book .book-cover { position: relative; align-self: center; width: min(100%, 132px); height: 148px; margin: 0 auto auto; object-fit: cover; object-position: center; border: 1px solid var(--border-color); box-shadow: 4px 5px 0 rgba(44, 42, 38, .08); background: var(--cream-dark); }
 .gutendex-book .title { display: block; position: relative; margin: 0 0 8px; font: 500 clamp(1rem, 1.35vw, 1.2rem)/1.12 'EB Garamond', serif; letter-spacing: 0; overflow-wrap: anywhere; word-break: break-word; }
 .gutendex-book .author { display: block; position: relative; min-height: 1.2em; color: var(--text-muted); font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -993,6 +997,7 @@ body.dark .gutendex-book .book-mark::after { border-bottom-color: var(--cream-bg
   .library-modal .modal { width: 100vw; height: 100vh; }
   .library-header { padding: 30px 24px 22px; align-items: flex-start; flex-direction: column; gap: 12px; }
   .library-header .modal-title { font-size: 3rem; }
+  .library-header .library-upload-btn { margin-left: 0; }
   .library-count { padding: 0; }
   .library-toolbar { padding: 14px 24px; }
   .library-toolbar select { min-width: 0; flex: 0 1 150px; }
@@ -1097,6 +1102,300 @@ body.dark .timer-modal .modal { box-shadow: 0 24px 70px rgba(0,0,0,.45); }
   .toast { bottom: 92px; padding: 12px; }
 }
 
+/* ===== CHAT-FIRST HOME ===== */
+body.chat-home .sidebar-left {
+  width: 204px;
+  align-items: stretch;
+  padding: 24px 14px;
+  gap: 6px;
+}
+body.chat-home .sidebar-left::before {
+  content: 'READ & SPEAK';
+  padding: 0 12px 22px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+body.chat-home .sidebar-left .icon-btn {
+  width: 100%;
+  height: 44px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 12px;
+  border-color: transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+body.chat-home .sidebar-left .icon-btn:hover {
+  background: var(--cream-dark);
+  border-color: transparent;
+}
+body.chat-home .sidebar-left .icon-btn svg { width: 18px; height: 18px; }
+body.chat-home .sidebar-left .icon-btn .badge { display: none; }
+body.chat-home .sidebar-right { display: none; }
+body.chat-home .header-bar { justify-content: flex-end; }
+body.chat-home .header-bar > .book-title,
+body.chat-home .header-bar > .reading-stats { display: none; }
+body.chat-home .reader-container { min-height: 0; }
+body.chat-home .reader-area {
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}
+body.chat-home .landing-page {
+  width: 100%;
+  max-width: 940px;
+  height: 100%;
+  min-height: 0;
+  justify-content: flex-start;
+  padding: 28px clamp(18px, 5vw, 64px) 24px;
+  overflow: auto;
+  text-align: left;
+}
+.chat-home-content { display: flex; flex: 1; flex-direction: column; width: 100%; min-height: 100%; margin: 0 auto; }
+.chat-welcome { width: 100%; margin: auto auto 32px; }
+.chat-eyebrow { margin-bottom: 12px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.chat-welcome h1 { max-width: 680px; margin-bottom: 12px; color: var(--text-primary); font: 500 clamp(2.4rem, 6vw, 4.4rem)/.99 'EB Garamond', Georgia, serif; letter-spacing: -.035em; }
+.chat-welcome > p { max-width: 590px; color: var(--text-secondary); font-size: 15px; }
+.chat-suggestions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 26px 0 22px; }
+.chat-suggestion { min-height: 78px; padding: 15px 16px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color 150ms ease, transform 150ms ease, background 150ms ease; }
+.chat-suggestion:hover { border-color: var(--accent); background: var(--cream-dark); transform: translateY(-2px); }
+.chat-suggestion:focus-visible, .chat-composer button:focus-visible, .chat-message-tools button:focus-visible, .chat-speech-controls select:focus-visible, .chat-speech-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-suggestion strong { display: block; margin-bottom: 4px; font-size: 13px; }
+.chat-suggestion span { color: var(--text-muted); font-size: 11px; line-height: 1.45; }
+.chat-composer { display: flex; align-items: flex-end; gap: 10px; width: 100%; padding: 10px; border: 1px solid var(--border-color); background: var(--cream-light); box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+.chat-composer textarea { flex: 1; min-width: 0; min-height: 42px; max-height: 150px; resize: vertical; padding: 11px 12px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: 14px/1.5 'Inter', sans-serif; }
+.chat-composer textarea::placeholder { color: var(--text-muted); }
+.chat-composer button, .chat-inline-action { min-height: 42px; padding: 0 15px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 12px 'Inter', sans-serif; cursor: pointer; }
+.chat-composer button:disabled { opacity: .5; cursor: wait; }
+.chat-composer .chat-image-button { display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; padding: 0; border-color: var(--border-color); background: transparent; color: var(--text-secondary); }
+.chat-image-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
+.chat-image-preview { display: flex; align-items: center; gap: 12px; width: fit-content; max-width: 100%; margin: 0 0 8px; padding: 8px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font-size: 12px; }
+.chat-image-preview[hidden] { display: none; }
+.chat-image-preview img { display: block; width: auto; max-width: 88px; height: auto; max-height: 88px; object-fit: contain; }
+.chat-image-preview button { min-height: 34px; padding: 0 10px; border: 1px solid var(--border-color); background: transparent; color: var(--text-primary); cursor: pointer; }
+.chat-image-preview button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-voice-footer { display: none; }
+.chat-conversation-toggle { min-height: 30px !important; padding: 0 10px !important; border: 1px solid var(--border-color) !important; background: transparent !important; box-shadow: none !important; color: var(--text-secondary) !important; font: 600 10px 'Inter', sans-serif !important; }
+.chat-conversation-toggle[aria-pressed="true"] { border-color: var(--accent) !important; background: var(--teal-bg, #dcefec) !important; color: var(--accent) !important; }
+.chat-conversation-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-hint { padding: 9px 0 0; color: var(--text-muted); font-size: 10px; text-align: center; }
+.chat-voice-footer .chat-hint { padding: 0; }
+.chat-history { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 760px; margin: 0 auto 18px; }
+.chat-message { display: flex; width: 100%; flex-direction: column; align-items: flex-start; }
+.chat-message.user { align-items: flex-end; }
+.chat-message-label, body.chat-home .landing-page .chat-message-label { margin: 0 0 3px 7px; color: var(--text-muted); font-size: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.chat-message.user .chat-message-label { margin-right: 7px; margin-left: 0; }
+.chat-message-bubble { width: fit-content; max-width: 76%; padding: 7px 10px; border: 1px solid transparent; border-radius: 12px; background: #fff; }
+.chat-message.user .chat-message-bubble { background: #dedfeb; }
+.chat-message-text, body.chat-home .landing-page .chat-message-text { margin: 0; color: var(--text-primary); font-size: 11px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+body.dark .chat-message-bubble { background: #303742; }
+body.dark .chat-message.user .chat-message-bubble { background: #414354; }
+body.dark .chat-message-text { color: #f2f0ed; }
+.chat-message-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.chat-message-tools button { min-height: 30px; padding: 0 10px; border: 1px solid var(--border-color); background: var(--cream-bg); color: var(--text-primary); font: 600 10px 'Inter', sans-serif; cursor: pointer; }
+.chat-message-tools button:hover { border-color: var(--accent); }
+.chat-message-tools .chat-inline-action { border-color: var(--accent); background: var(--accent); color: var(--cream-light); }
+.chat-speech-card { width: 100%; margin-top: 9px; padding: 12px; border: 1px solid var(--border-color); background: var(--cream-bg); }
+.chat-speech-card h3 { margin-bottom: 6px; font: 500 20px/1.2 'EB Garamond', Georgia, serif; }
+.chat-speech-meta { margin-bottom: 10px; color: var(--text-muted); font-size: 10px; }
+.chat-speech-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chat-speech-controls select, .chat-speech-controls button { min-height: 34px; padding: 0 9px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 600 10px 'Inter', sans-serif; }
+.chat-speech-controls button { cursor: pointer; }
+.chat-speech-controls button:disabled { opacity: .45; cursor: not-allowed; }
+.chat-speech-status { min-height: 18px; margin-top: 8px; color: var(--text-secondary); font-size: 11px; }
+.chat-speaking-reflection { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+.chat-speaking-reflection label { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.chat-speaking-reflection textarea { width: 100%; min-height: 78px; padding: 10px; resize: vertical; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 12px/1.5 'Inter', sans-serif; }
+.chat-speaking-reflection button { justify-self: start; min-height: 36px; padding: 0 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-speaking-reflection button:disabled { opacity: .5; cursor: wait; }
+.chat-roleplay-card { display: grid; gap: 12px; }
+.chat-roleplay-description { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.55; }
+.chat-roleplay-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.chat-roleplay-field { display: grid; flex: 1 1 180px; gap: 5px; color: var(--text-secondary); font-size: 11px; font-weight: 600; }
+.chat-roleplay-field select { min-height: 38px; padding: 0 10px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 12px 'Inter', sans-serif; }
+.chat-roleplay-voice { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); font-size: 11px; }
+.chat-roleplay-voice input { accent-color: var(--accent); }
+.chat-roleplay-status { min-height: 18px; margin: 0; color: var(--text-secondary); font-size: 11px; }
+.chat-roleplay-note { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
+.chat-roleplay-card button { min-height: 36px; width: fit-content; padding: 0 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-roleplay-card button:disabled { opacity: .5; cursor: wait; }
+.chat-roleplay-card button:focus-visible, .chat-roleplay-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-roleplay-card .chat-roleplay-secondary { border-color: var(--border-color); background: var(--cream-light); color: var(--text-primary); }
+.chat-voice-button { display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border-color) !important; background: transparent !important; color: var(--text-secondary) !important; }
+.chat-voice-button svg { width: 19px; height: 19px; fill: currentColor; }
+.chat-voice-button.listening { border-color: #b94a48 !important; color: #b94a48 !important; }
+.chat-message-audio { margin: 6px 0 0 6px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font: 600 10px 'Inter', sans-serif; cursor: pointer; }
+.chat-message-audio:hover { color: var(--accent); }
+.chat-goal-card { display: grid; gap: 12px; }
+.chat-goal-card h3 { margin: 0; font: 500 20px/1.2 'EB Garamond', Georgia, serif; }
+.chat-goal-levels { display: flex; flex-wrap: wrap; gap: 7px; }
+.chat-goal-levels button { min-height: 34px; padding: 0 11px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-goal-levels button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--cream-light); }
+.chat-goal-card p { margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
+.chat-goal-levels button:focus-visible, .chat-message-audio:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-message.customer .chat-message-bubble { border-color: var(--border-color); background: var(--cream-light); }
+.chat-recent { width: 100%; margin-top: 15px; }
+.chat-recent:empty { display: none; }
+.chat-recent-heading { margin: 0 0 8px; color: var(--text-muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.chat-recent-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-recent-item { min-height: 35px; padding: 0 11px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-secondary); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-recent-item:hover { border-color: var(--accent); color: var(--text-primary); }
+.chat-recent-clear { padding: 0; border: 0; background: none; color: var(--text-muted); font: 600 10px 'Inter', sans-serif; cursor: pointer; text-decoration: underline; }
+body.chat-home .recent-files { margin-top: 10px; }
+body.chat-home .recent-item { background: var(--cream-light); border: 1px solid var(--border-color); }
+body.chat-home .landing-page > .recent-files { display: none; }
+body.chat-home .upload-area { display: none; }
+body.chat-home .landing-page .upload-icon,
+body.chat-home .landing-page > h2,
+body.chat-home .landing-page > p { display: none; }
+body.chat-home #readerControls { display: none; }
+body.chat-home .chat-composer:focus-within { border-color: var(--accent); }
+@media (max-width: 768px) {
+  body.chat-home .sidebar-left { display: none !important; }
+  body.chat-home .reader-area { padding-bottom: 78px; }
+  body.chat-home .landing-page { max-width: none; padding: 20px 16px 24px; }
+  body.chat-home .chat-welcome { margin-top: 14px; }
+  body.chat-home .chat-suggestions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.chat-home .chat-history { max-width: 760px; }
+  body.chat-home .chat-message-bubble { max-width: 88%; }
+  body.chat-home .chat-hint { padding-bottom: 8px; }
+}
+@media (max-width: 420px) {
+  body.chat-home .chat-suggestions { grid-template-columns: 1fr; }
+  body.chat-home .chat-suggestion { min-height: 62px; }
+  body.chat-home .chat-composer { gap: 6px; padding: 7px; }
+  body.chat-home .chat-composer button { padding: 0 12px; }
+}
+
+body.voice-only-mode { overflow: hidden; }
+body.voice-only-mode .container { display: none !important; }
+body.voice-only-mode .mobile-menu-drawer,
+body.voice-only-mode .mobile-menu-drawer-overlay,
+body.voice-only-mode .mobile-bottom-nav,
+body.voice-only-mode .mobile-paragraph-menu,
+body.voice-only-mode .modal-overlay,
+body.voice-only-mode .selection-toolbar,
+body.voice-only-mode #toast { display: none !important; }
+body.voice-only-mode .voice-conversation-page {
+  display: flex;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  background:
+    radial-gradient(ellipse at 50% 43%, rgba(42, 95, 82, .11), transparent 42%),
+    var(--cream-bg);
+  color: var(--text-primary);
+  text-align: center;
+}
+.voice-conversation-page { display: none; }
+.voice-conversation-exit {
+  position: absolute;
+  top: 24px;
+  left: 28px;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--border-color);
+  background: var(--cream-light);
+  color: var(--text-secondary);
+  font: 600 12px 'Inter', sans-serif;
+  cursor: pointer;
+}
+.voice-conversation-title { margin: 0 0 8px; font: 500 clamp(2.2rem, 6vw, 4rem)/1 'EB Garamond', Georgia, serif; }
+.voice-conversation-subtitle { margin: 0; color: var(--text-secondary); font: 15px/1.5 'EB Garamond', Georgia, serif; }
+.voice-wave {
+  display: flex;
+  width: min(460px, 85vw);
+  height: 190px;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.2vw, 10px);
+  margin: 32px 0 20px;
+}
+.voice-wave span {
+  width: clamp(5px, 1.1vw, 10px);
+  height: 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: .46;
+  transform: scaleY(.5);
+  transition: opacity 250ms ease, background 250ms ease;
+}
+.voice-wave span:nth-child(3n + 1) { --wave-height: 2.8; }
+.voice-wave span:nth-child(3n + 2) { --wave-height: 4; }
+.voice-wave span:nth-child(3n) { --wave-height: 5.2; }
+body.voice-only-mode .voice-wave span {
+  animation: voice-wave-breathe 950ms ease-in-out infinite alternate;
+  animation-delay: calc(var(--wave-index) * -65ms);
+}
+body.voice-only-mode .voice-conversation-page[data-state="listening"] .voice-wave span {
+  animation-duration: 720ms;
+  opacity: .9;
+}
+body.voice-only-mode .voice-conversation-page[data-state="speaking"] .voice-wave span {
+  animation-duration: 420ms;
+  background: var(--accent-light);
+  opacity: 1;
+}
+body.voice-only-mode .voice-conversation-page[data-state="error"] .voice-wave span {
+  animation-play-state: paused;
+  background: #b94a48;
+  opacity: .68;
+}
+@keyframes voice-wave-breathe {
+  from { transform: scaleY(.45); }
+  to { transform: scaleY(var(--wave-height, 1)); }
+}
+.voice-conversation-status {
+  width: min(460px, 90vw);
+  min-height: 48px;
+  margin: 0 0 22px;
+  color: var(--text-secondary);
+  font: 15px/1.5 'Inter', sans-serif;
+}
+.voice-conversation-mic {
+  display: inline-flex;
+  width: 76px;
+  height: 76px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 10px 28px rgba(42, 95, 82, .24);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+.voice-conversation-mic:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(42, 95, 82, .3); }
+.voice-conversation-mic:focus-visible, .voice-conversation-exit:focus-visible { outline: 3px solid var(--accent-light); outline-offset: 3px; }
+.voice-conversation-mic svg { width: 28px; height: 28px; fill: currentColor; }
+.voice-conversation-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.voice-conversation-end {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 12px 'Inter', sans-serif;
+  cursor: pointer;
+}
+.voice-conversation-end:hover { color: var(--text-primary); }
+@media (prefers-reduced-motion: reduce) {
+  body.voice-only-mode .voice-wave span { animation: none !important; transform: scaleY(.8); }
+  .voice-conversation-mic { transition: none; }
+}
+@media (max-width: 480px) {
+  .voice-conversation-exit { top: 16px; left: 16px; }
+  .voice-wave { height: 150px; margin: 24px 0 16px; }
+}
+
 .hidden { display: none !important; }
 
 /* ========================================
@@ -1135,7 +1434,9 @@ body.dark .mobile-bottom-nav {
   font-size: 11px;
   font-weight: 500;
   transition: color 150ms ease-in-out;
+  position: relative;
 }
+.mobile-library-badge { position: absolute; top: 0; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--cream-light); font-size: 9px; font-weight: 700; line-height: 18px; }
 body.dark .mobile-nav-button {
   color: #b0a89c;
 }
@@ -1439,27 +1740,66 @@ body.dark .mobile-paragraph-menu-divider {
   }
 }
   </style>
+  <link rel="stylesheet" href="/reader-theme.css">
+  <style>
+    body:not(.voice-only-mode) .chat-home-content,
+    body:not(.voice-only-mode) .sidebar-left,
+    body:not(.voice-only-mode) .sidebar-right,
+    body:not(.voice-only-mode) .mobile-bottom-nav,
+    body:not(.voice-only-mode) .mobile-menu-drawer,
+    body:not(.voice-only-mode) .mobile-menu-drawer-overlay,
+    body:not(.voice-only-mode) .mobile-paragraph-menu,
+    body:not(.voice-only-mode) .selection-toolbar { display: none !important; }
+    body.reader-only { overflow: hidden; }
+    body.reader-only .container { height: 100vh; height: 100dvh; }
+    body.reader-only .sidebar-left,
+    body.reader-only .sidebar-right { display: none !important; }
+    body.reader-only .main-content { width: 100%; min-width: 0; }
+    body.reader-only .header-bar > .header-actions a { display: none; }
+    body.reader-only .reader-container { min-height: 0; }
+    body.reader-only .reader-area { padding-bottom: 36px; }
+    body.reader-only .landing-page { display: none !important; }
+    body.reader-only .mobile-bottom-nav,
+    body.reader-only .mobile-menu-drawer,
+    body.reader-only .mobile-menu-drawer-overlay,
+    body.reader-only .mobile-paragraph-menu,
+    body.reader-only .selection-toolbar { display: none !important; }
+  </style>
 </head>
-<body class="dark">
+<body>
+<script>
+  if (new URLSearchParams(window.location.search).get('readerOnly') === '1') {
+    document.body.classList.remove('chat-home');
+    document.body.classList.add('reader-only');
+  }
+  if (new URLSearchParams(window.location.search).get('voiceConversation') === '1') {
+    document.body.classList.add('voice-only-mode');
+  }
+</script>
 <div class="container">
   <!-- ===== LEFT SIDEBAR ===== -->
   <div class="sidebar-left">
-    <button class="icon-btn" id="homeBtn" title="Home" aria-label="Home">
-      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"/></svg>
+    <button class="icon-btn" id="homeBtn" title="Chat home" aria-label="Chat home">
+      <svg viewBox="0 0 24 24"><path d="M12 3C6.93 3 3 6.58 3 11c0 2.02.82 3.86 2.17 5.25L4 21l5.28-2.17c.86.25 1.77.37 2.72.37 5.07 0 9-3.58 9-8s-3.93-8.2-9-8.2zm-4 9h8v1.5H8zm0-3h8v1.5H8z"/></svg>
+      <span>Chat home</span>
     </button>
     <button class="icon-btn" id="libraryBtn" title="Library" aria-label="Library">
       <svg viewBox="0 0 24 24"><path d="M4 6h5v5H4V6zm7 0h5v5h-5V6zm7 0h5v5h-5V6zM4 13h5v5H4v-5zm7 0h5v5h-5v-5zm7 0h5v5h-5v-5z"/></svg>
       <span class="badge" id="libraryBadge">0</span>
+      <span>Library</span>
     </button>
     <button class="icon-btn" id="searchBtn" title="Search" aria-label="Search">
       <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      <span>Search</span>
     </button>
     <button class="icon-btn" id="bookmarksBtn" title="Bookmarks" aria-label="Bookmarks">
       <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-1.99.9-1.99 2L3 21l9-4 9 4V5c0-1.1-.89-2-2-2z"/></svg>
       <span class="badge">2</span>
+      <span>Saved notes</span>
     </button>
-    <button class="icon-btn" id="darkModeToggle" title="Toggle Dark Mode" aria-label="Toggle Dark Mode" style="margin-top:auto;">
-      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
+    <button class="icon-btn" id="speakingProgressBtn" title="Speaking progress" aria-label="Speaking progress">
+      <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 4v5.4l3.2 1.9-.9 1.5-4.3-2.6V7z"/></svg>
+      <span>Speaking progress</span>
     </button>
   </div>
 
@@ -1470,13 +1810,12 @@ body.dark .mobile-paragraph-menu-divider {
       <div class="reading-stats">
         <span id="pageCount">0 / 0</span>
       </div>
-      <div style="display:flex; gap:6px; font-size:13px;">
-        <label for="pdfInput" style="cursor:pointer; color:var(--spectrum-gray-700);display:flex;align-items:center;gap:4px;">
-          <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:currentColor;"><path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
-          Upload
-        </label>
+      <div class="header-actions">
+        <a href="/" class="icon-btn" title="Communication practice" aria-label="Communication practice" style="text-decoration:none;font-size:12px">Practice</a>
+        <button class="icon-btn" id="darkModeToggle" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+          <svg viewBox="0 0 24 24"><path d="M12 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm0-16a9 9 0 0 1 8.49 6h-2.16A7 7 0 1 0 12 19v2a9 9 0 0 1 0-18zm9 8h-1a1 1 0 1 1 0-2h1a1 1 0 1 1 0 2zM4 12H3a1 1 0 1 1 0-2h1a1 1 0 1 1 0 2zm14.36 6.36a1 1 0 0 1-1.41 0l-.71-.71a1 1 0 1 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41zM6.34 7.76l-.71-.71a1 1 0 1 1 1.41-1.41l.71.71a1 1 0 1 1-1.41 1.41zm11.31-2.12a1 1 0 0 1 0 1.41l-.71.71a1 1 0 1 1-1.41-1.41l.71-.71a1 1 0 0 1 1.41 0zM6.34 16.24a1 1 0 0 1 0 1.41l-.71.71a1 1 0 1 1-1.41-1.41l.71-.71a1 1 0 0 1 1.41 0z"/></svg>
+        </button>
         <input type="file" id="pdfInput" accept=".pdf" style="display:none">
-        <span id="pdfStatus" style="color:var(--spectrum-gray-700); font-size:12px;">No PDF</span>
       </div>
     </div>
 
@@ -1484,6 +1823,37 @@ body.dark .mobile-paragraph-menu-divider {
       <div class="reader-area" id="readerArea">
         <!-- ===== LANDING PAGE ===== -->
         <div class="landing-page" id="landingPage">
+          <div class="chat-home-content">
+            <div class="chat-history" id="chatHistory" aria-live="polite"></div>
+            <section class="chat-welcome" id="chatWelcome">
+              <p class="chat-eyebrow">Your personal communication coach</p>
+              <h1>Hi! What would you like to get better at today?</h1>
+              <p>Tell me what feels challenging. We’ll find one small thing to practice together.</p>
+              <div class="chat-suggestions" aria-label="Suggested activities">
+                <button class="chat-suggestion" type="button" data-chat-action="speak"><strong>Public speaking</strong><span>Find your focus and practice one step at a time</span></button>
+                <button class="chat-suggestion" type="button" data-chat-action="professional"><strong>Professional communication</strong><span>Cold calls, sales, objections, negotiation, and pitching</span></button>
+                <button class="chat-suggestion" type="button" data-chat-action="voice-conversation"><strong>Talk with AI by voice</strong><span>Start a spoken conversation now</span></button>
+              </div>
+              <button class="chat-recent-clear" type="button" data-chat-action="read">Or continue with a book</button>
+            </section>
+            <div class="chat-recent" id="chatRecentBooks"></div>
+            <div class="chat-image-preview" id="chatImagePreview" aria-live="polite" hidden></div>
+            <form class="chat-composer" id="chatForm">
+              <input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp" hidden>
+              <button class="chat-image-button" id="chatImageBtn" type="button" aria-label="Attach an image" title="Attach an image">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
+              </button>
+              <button class="chat-voice-button" id="chatVoiceBtn" type="button" aria-label="Record a voice message" title="Speak a message">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11z"></path></svg>
+              </button>
+              <textarea id="chatInput" rows="1" maxlength="2000" aria-label="Message your learning assistant" placeholder="Message your learning assistant…"></textarea>
+              <button id="chatSendBtn" type="submit">Send</button>
+            </form>
+            <div class="chat-voice-footer">
+              <button id="chatVoiceConversationBtn" class="chat-conversation-toggle" type="button" aria-pressed="false">Start voice conversation</button>
+              <p class="chat-hint" id="chatVoiceStatus" aria-live="polite">Voice uses your browser’s speech recognition and spoken voice. Tap the microphone to interrupt the AI; the app does not save microphone audio. Browser voice services may have their own data policies.</p>
+            </div>
+          </div>
           <div class="upload-icon">
             <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
           </div>
@@ -1641,6 +2011,7 @@ body.dark .mobile-paragraph-menu-divider {
     <div class="library-header">
       <h2 class="modal-title">Library</h2>
       <span id="libraryCount" class="library-count">0 books</span>
+      <button class="library-upload-btn" id="libraryUploadBtn" type="button">Upload a PDF</button>
     </div>
     <div class="library-toolbar">
       <input type="text" id="librarySearchInput" placeholder="Search books...">
@@ -1706,9 +2077,17 @@ body.dark .mobile-paragraph-menu-divider {
     <svg viewBox="0 0 24 24"><path d="M17 3H5c-1.11 0-1.99.9-1.99 2L3 21l9-4 9 4V5c0-1.1-.89-2-2-2z"/></svg>
     <span>Bookmarks</span>
   </button>
+  <button class="mobile-menu-item" id="mobileSpeakingProgressBtn" onclick="closeMobileMenu();document.getElementById('speakingProgressBtn').click();">
+    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm1 4v5.4l3.2 1.9-.9 1.5-4.3-2.6V7z"/></svg>
+    <span>Speaking progress</span>
+  </button>
+  <button class="mobile-menu-item" id="mobileChapterBtn" onclick="closeMobileMenu();document.getElementById('chapterBtn').click();">
+    <svg viewBox="0 0 24 24"><path d="M4 4h16v2H4V4zm0 5h16v2H4V9zm0 5h10v2H4v-2zm0 5h10v-2H4v2z"/></svg>
+    <span>Chapters</span>
+  </button>
   <div class="mobile-menu-divider"></div>
   <button class="mobile-menu-item" id="mobileDarkModeBtn" onclick="closeMobileMenu();document.getElementById('darkModeToggle').click();">
-    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/></svg>
+    <svg viewBox="0 0 24 24"><path d="M12 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm0-16a9 9 0 0 1 8.49 6h-2.16A7 7 0 1 0 12 19v2a9 9 0 0 1 0-18zm9 8h-1a1 1 0 1 1 0-2h1a1 1 0 1 1 0 2zM4 12H3a1 1 0 1 1 0-2h1a1 1 0 1 1 0 2zm14.36 6.36a1 1 0 0 1-1.41 0l-.71-.71a1 1 0 1 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41zM6.34 7.76l-.71-.71a1 1 0 1 1 1.41-1.41l.71.71a1 1 0 1 1-1.41 1.41zm11.31-2.12a1 1 0 0 1 0 1.41l-.71.71a1 1 0 1 1-1.41-1.41l.71-.71a1 1 0 0 1 1.41 0zM6.34 16.24a1 1 0 0 1 0 1.41l-.71.71a1 1 0 1 1-1.41-1.41l.71-.71a1 1 0 0 1 1.41 0z"/></svg>
     <span>Dark Mode</span>
   </button>
 </div>
@@ -1716,25 +2095,18 @@ body.dark .mobile-paragraph-menu-divider {
 
 <!-- ===== MOBILE BOTTOM NAVIGATION BAR ===== -->
 <div class="mobile-bottom-nav" id="mobileBottomNav">
-  <button class="mobile-nav-button" id="mobileMenuBtn" onclick="openMobileMenu();" title="Menu">
-    <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
-    <span>Menu</span>
-  </button>
-  <button class="mobile-nav-button" onclick="document.getElementById('libraryBtn').click();" title="Library">
+  <a class="mobile-nav-button" href="/" title="Learn" aria-label="Learn">
+    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"/></svg>
+    <span>Learn</span>
+  </a>
+  <button class="mobile-nav-button" id="mobileBottomLibraryBtn" onclick="document.getElementById('libraryBtn').click();" title="Library">
     <svg viewBox="0 0 24 24"><path d="M4 6h5v5H4V6zm7 0h5v5h-5V6zm7 0h5v5h-5V6zM4 13h5v5H4v-5zm7 0h5v5h-5v-5zm7 0h5v5h-5v-5z"/></svg>
     <span>Library</span>
+    <span class="mobile-library-badge" id="mobileLibraryBadge">0</span>
   </button>
-  <button class="mobile-nav-button" onclick="document.getElementById('homeBtn').click();" title="Home">
-    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"/></svg>
-    <span>Home</span>
-  </button>
-  <button class="mobile-nav-button" onclick="document.getElementById('aiReadPageBtn').click();" title="Read">
-    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-    <span>Read</span>
-  </button>
-  <button class="mobile-nav-button" id="mobileTimerBtn" onclick="document.getElementById('timerToggleBtn').click();" title="Timer & Prompts" aria-label="Timer & Prompts">
+  <button class="mobile-nav-button" id="mobileBottomProgressBtn" onclick="document.getElementById('speakingProgressBtn').click();" title="Progress" aria-label="Progress">
     <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path></svg>
-    <span>Timer & Prompts</span>
+    <span>Progress</span>
   </button>
 </div>
 
@@ -1760,7 +2132,24 @@ body.dark .mobile-paragraph-menu-divider {
 
 <div id="toast" class="toast"></div>
 
+<section class="voice-conversation-page" id="voiceConversationPage" aria-label="Voice conversation" data-state="starting">
+  <button class="voice-conversation-exit" id="voiceConversationExit" type="button">← Back to practice</button>
+  <h1 class="voice-conversation-title">Let’s talk.</h1>
+  <p class="voice-conversation-subtitle">Speak naturally. I’m here to listen.</p>
+  <div class="voice-wave" aria-hidden="true">
+    <span style="--wave-index:0"></span><span style="--wave-index:1"></span><span style="--wave-index:2"></span><span style="--wave-index:3"></span><span style="--wave-index:4"></span><span style="--wave-index:5"></span><span style="--wave-index:6"></span><span style="--wave-index:7"></span><span style="--wave-index:8"></span><span style="--wave-index:9"></span><span style="--wave-index:10"></span><span style="--wave-index:11"></span><span style="--wave-index:12"></span><span style="--wave-index:13"></span><span style="--wave-index:14"></span><span style="--wave-index:15"></span><span style="--wave-index:16"></span><span style="--wave-index:17"></span><span style="--wave-index:18"></span><span style="--wave-index:19"></span><span style="--wave-index:20"></span>
+  </div>
+  <p class="voice-conversation-status" id="voiceConversationPageStatus" aria-live="polite">Getting your voice conversation ready…</p>
+  <div class="voice-conversation-actions">
+    <button class="voice-conversation-mic" id="voiceConversationMic" type="button" aria-label="Start speaking">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11z"/></svg>
+    </button>
+    <button class="voice-conversation-end" id="voiceConversationEnd" type="button">End conversation</button>
+  </div>
+</section>
+
 <script src="libs/pdfjs/pdf.min.js"></script>
+
 <script>
 // ==============================
 // FULL BOOK TEXT (split into pages)
@@ -1867,6 +2256,32 @@ const bookTitleDisplay = $('bookTitleDisplay');
 const landingPage = $('landingPage');
 const readerMode = $('readerMode');
 const readerControls = $('readerControls');
+
+function updateNarrationControls() {
+  const controls = [$('aiReadPageBtn'), $('mobileReadBtn')].filter(Boolean);
+  const audioPaused = narrationAudioElement ? narrationAudioElement.paused : false;
+  const browserSpeechPaused = window.speechSynthesis?.paused;
+  const isPaused = isNarrating && (browserSpeechPaused || (narrationAudioElement?.src && audioPaused));
+  const icon = isNarrating && !isPaused
+    ? '<path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/>'
+    : '<path d="M8 5v14l11-7L8 5z"/>';
+  controls.forEach(control => {
+    control.innerHTML = `<svg viewBox="0 0 24 24">${icon}</svg>`;
+    const label = isNarrating && !isPaused ? 'Pause' : isNarrating ? 'Resume' : 'Read This Page';
+    control.title = label;
+    control.setAttribute('aria-label', label);
+  });
+}
+
+function pauseNarrationPlayback() {
+  if (narrationAudioElement && !narrationAudioElement.paused) {
+    narrationAudioElement.pause();
+  }
+  if (window.speechSynthesis?.speaking && !window.speechSynthesis.paused) {
+    window.speechSynthesis.pause();
+  }
+  updateNarrationControls();
+}
 
 function safeParseJson(value, fallback) {
   try {
@@ -2138,6 +2553,7 @@ function getBookOverviewContext(maxPages = 5) {
 function updateLibraryCount(count, total = null) {
   const libraryCountEl = $('libraryCount');
   const libraryBadgeEl = $('libraryBadge');
+  const mobileLibraryBadgeEl = $('mobileLibraryBadge');
   const formatCompactBookCount = value => {
     const number = Math.max(0, Number(value) || 0);
     if (number < 1000) return String(number);
@@ -2146,7 +2562,9 @@ function updateLibraryCount(count, total = null) {
     }
     return `${(number / 1000000).toFixed(1).replace(/\.0$/, '')}m`;
   };
-  if (libraryBadgeEl) libraryBadgeEl.textContent = formatCompactBookCount(total ?? count);
+  const formattedCount = formatCompactBookCount(total ?? count);
+  if (libraryBadgeEl) libraryBadgeEl.textContent = formattedCount;
+  if (mobileLibraryBadgeEl) mobileLibraryBadgeEl.textContent = formattedCount;
   if (!libraryCountEl) return;
 
   if (typeof total === 'number' && total > 0) {
@@ -2414,6 +2832,7 @@ function updatePageIndicator() {
   if (pageCountEl) {
     pageCountEl.textContent = totalPages > 0 ? `${currentPage} / ${totalPages}` : '0 / 0';
   }
+  if (window.saveReadingPosition) window.saveReadingPosition();
 }
 
 function normalizePdfDisplayText(value) {
@@ -2628,6 +3047,7 @@ async function loadPdfDocument(file) {
     landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
+    document.body.classList.remove('chat-home');
 
     addRecentFile(file.name, (file.size / 1024).toFixed(0) + ' KB');
 
@@ -2640,6 +3060,7 @@ async function loadPdfDocument(file) {
     pdfState.bookId = await getBookIntroductionId(new Uint8Array(arrayBuffer));
     renderPages();
     readerArea.scrollTop = 0;
+    if (window.restoreReadingPosition) window.restoreReadingPosition();
     $('pdfStatus').textContent = file.name;
     showToast(`PDF loaded: ${pdfDoc.numPages} pages`, 'success');
   } catch (err) {
@@ -3048,6 +3469,7 @@ function renderLibraryBooks(allBooks, searchQuery = '', categoryFilter = 'all', 
       const number = String(idx + 1).padStart(2, '0');
       return `<div class="gutendex-book" data-book-idx="${idx}" role="button" tabindex="0" aria-label="Open ${title}">
         <span class="book-mark" aria-hidden="true"></span>
+        <span class="book-source-badge">${escapeHtml(book.source || 'Local library')}</span>
         <span class="book-index" aria-hidden="true">${number}</span>
         ${cover}
         <span class="title">${title}</span>
@@ -3164,7 +3586,9 @@ async function loadStandardEbook(book) {
     landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
+    document.body.classList.remove('chat-home');
     renderPages();
+    if (window.restoreReadingPosition) window.restoreReadingPosition();
     initSpine();
     initChapterList();
     closeLibraryModal();
@@ -3218,6 +3642,7 @@ async function loadCloudinaryBook(book) {
     }
 
     bookTitleDisplay.textContent = book.title;
+    pdfState.title = book.title;
     pdfState.bookId = await getBookIntroductionId(uint8Array);
     const bookSummary = $('bookSummary');
     if (bookSummary) bookSummary.hidden = true;
@@ -3225,6 +3650,7 @@ async function loadCloudinaryBook(book) {
     landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
+    document.body.classList.remove('chat-home');
 
     currentChapter = 1;
     fullText.length = 0;
@@ -3232,6 +3658,7 @@ async function loadCloudinaryBook(book) {
     syncChaptersFromBook();
 
     renderPages();
+    if (window.restoreReadingPosition) window.restoreReadingPosition();
     initSpine();
     initChapterList();
     closeLibraryModal();
@@ -3316,11 +3743,18 @@ $('chapterBtn').addEventListener('click', openChapterModal);
 
 // ===== SIDEBAR BUTTONS =====
 $('homeBtn').addEventListener('click', () => {
-  showToast('Home: Welcome back!', 'info', 2000);
-  goToChapter(2);
+  if (window.showChatHome) {
+    window.showChatHome();
+    return;
+  }
+  goToChapter(1);
 });
 
 $('libraryBtn').addEventListener('click', openLibraryModal);
+$('libraryUploadBtn').addEventListener('click', () => {
+  closeLibraryModal();
+  $('uploadFileInput').click();
+});
 $('searchBtn').addEventListener('click', openSearchModal);
 
 $('librarySearchBtn').addEventListener('click', () => {
@@ -3514,6 +3948,25 @@ function cleanReadingIntroduction(rawText) {
   return promptLeak.test(introduction) ? '' : introduction;
 }
 
+function buildBookPromptProfile(bookTitle, chapterTitle, overview, pageContext) {
+  const content = `${bookTitle} ${chapterTitle} ${overview} ${pageContext}`.toLowerCase();
+  const themes = [
+    ['love and relationships', /love|marriage|romance|affection|desire|jealous/],
+    ['family and belonging', /family|mother|father|sister|brother|child|home|belong/],
+    ['power and society', /power|class|politic|government|law|authority|revolution|society/],
+    ['war and conflict', /war|battle|soldier|army|violence|conflict|enemy|peace/],
+    ['faith and spiritual meaning', /faith|god|religion|prayer|church|spirit|sin|soul/],
+    ['work, money, and ambition', /work|money|wealth|business|career|success|poverty|debt/],
+    ['identity and inner life', /identity|memory|dream|mind|fear|lonely|shame|self|conscious/],
+    ['death, loss, and change', /death|die|dying|loss|grief|mourning|change|aging/],
+    ['freedom and responsibility', /freedom|choice|responsib|guilt|justice|moral|ethic/],
+    ['journeys and discovery', /journey|travel|voyage|adventure|discover|island|sea|road/]
+  ];
+  const matchedThemes = themes.filter(([, pattern]) => pattern.test(content)).map(([theme]) => theme);
+  const focus = matchedThemes.slice(0, 3);
+  return `Book: ${bookTitle}. Current chapter or section: ${chapterTitle}. The supplied text suggests these book-specific areas of attention: ${focus.length ? focus.join(', ') : 'the ideas, relationships, setting, and tensions that are clearly present in the supplied text'}. Treat these as possibilities to test against the passage, not facts to invent. Make the response feel shaped by this book's language, situation, and central tension.`;
+}
+
 async function generateReadingIntroduction() {
   if (!pdfState.bookId) return '';
   const controller = new AbortController();
@@ -3606,7 +4059,7 @@ async function speakNarration(text, callback, language = 'en-US', onStart, onPro
     utterance.rate = 0.92;
     utterance.volume = 1;
     utterance.onstart = () => { if (onStart) onStart(); };
-    utterance.onend = () => { if (callback) callback(); };
+    utterance.onend = () => { updateNarrationControls(); if (callback) callback(); };
     utterance.onerror = () => { if (callback) callback(); };
     window.speechSynthesis.speak(utterance);
   };
@@ -3631,13 +4084,16 @@ async function speakNarration(text, callback, language = 'en-US', onStart, onPro
     audio.load();
     audio.volume = 1;
     audio.onplay = () => {
+      updateNarrationControls();
       if (onStart) onStart();
     };
+    audio.onpause = updateNarrationControls;
     audio.ontimeupdate = () => {
       if (onProgress) onProgress(audio.currentTime, audio.duration);
     };
     audio.onended = () => {
       URL.revokeObjectURL(audioUrl);
+      updateNarrationControls();
       if (callback) callback();
     };
     audio.onerror = () => {
@@ -3660,8 +4116,9 @@ async function callAI(input, mode) {
   const bookOverview = getBookOverviewContext(5).slice(0, 6000);
   const bookTitle = (bookTitleDisplay?.textContent || '').trim() || 'the current book';
   const chapterTitle = (document.querySelector('.page-chapter-title')?.textContent || '').trim() || 'the current chapter';
+  const bookProfile = buildBookPromptProfile(bookTitle, chapterTitle, bookOverview, currentPageContext);
   let prompt = '';
-  const systemMsg = `You are a calm, literary audiobook narrator and thoughtful guide. Create narration that feels like a quiet human reading beside the listener: warm, mature, elegant, intimate, clear, and deeply present. Use short natural sentences, gentle transitions, and reflective pauses. Never rush, lecture, over-explain, or sound like a chatbot.
+  const systemMsg = `You are a calm, literary audiobook narrator and thoughtful guide. ${bookProfile} Create narration that feels like a quiet human reading beside the listener: warm, mature, elegant, intimate, clear, and deeply present. Use short natural sentences, gentle transitions, and reflective pauses. Never rush, lecture, over-explain, or sound like a chatbot.
 
 When introducing a passage, begin naturally with its context, for example: "This passage from [book] explores..." or "In this chapter, the text turns toward..." Name the book and chapter only when the supplied metadata supports it. Never invent an author, title, quotation, or fact.
 
@@ -3781,12 +4238,26 @@ $('aiSummarizeBtn').addEventListener('click', async () => {
 });
 
 $('aiReadPageBtn').addEventListener('click', async () => {
-  if (isNarrating) { showToast('Narration in progress...', 'info'); return; }
+  if (isNarrating) {
+    if (window.speechSynthesis?.speaking || window.speechSynthesis?.paused) {
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      else pauseNarrationPlayback();
+      updateNarrationControls();
+    } else if (narrationAudioElement?.src?.startsWith('blob:')) {
+      if (narrationAudioElement.paused) {
+        await narrationAudioElement.play();
+      } else {
+        pauseNarrationPlayback();
+      }
+    }
+    return;
+  }
   unlockNarrationAudio();
   const bookSegments = getFullBookNarrationSegments();
   if (!bookSegments.length) return showToast('No text to read', 'error');
   showToast('Preparing the complete book...', 'info', 1500);
   isNarrating = true;
+  updateNarrationControls();
 
   const introduction = await generateReadingIntroduction();
   if (introduction) {
@@ -3796,6 +4267,7 @@ $('aiReadPageBtn').addEventListener('click', async () => {
   narrationSentenceCount = bookSegments.length;
   await readNarrationSegmentsSequentially(bookSegments);
   isNarrating = false;
+  updateNarrationControls();
   showToast('Complete book reading finished', 'success', 1500);
 });
 
@@ -4509,19 +4981,60 @@ function initTimerModal() {
     return translatedTopicPool[safeIndex] || topicPool[safeIndex] || aiChoosingText;
   }
 
-  function buildFallbackTopics() {
-    return [
-      'What is the main idea in this text?',
-      'Which moment feels most important to you?',
-      'How does this passage connect to real life?',
-      'What emotions stand out the most?',
-      'What does the author want us to learn?',
-      'How do the characters or ideas change?',
-      'What part of this reading feels most powerful?',
-      'What choices seem most meaningful here?',
-      'Why does this idea matter now?',
-      'What would you ask the author about this?'
+  function buildFallbackTopics(sourceText = '') {
+    const title = (bookTitleDisplay?.textContent || '').trim() || 'this book';
+    const content = `${title} ${sourceText || getPageContext() || fullText.slice(0, 5).join(' ')}`.toLowerCase();
+    const topicSets = [
+      { test: /love|marriage|romance|affection|desire/, topics: [
+        `How does ${title} show love as both joy and difficulty?`,
+        'Can love help us grow without changing who we are?',
+        'What makes tenderness feel brave in this book?'
+      ] },
+      { test: /family|mother|father|child|home|belong/, topics: [
+        `What does ${title} suggest about where we belong?`,
+        'How do family ties shape the choices in this book?',
+        'When does home feel like comfort, and when does it feel difficult?'
+      ] },
+      { test: /power|class|politic|government|law|authority|society/, topics: [
+        `Who has power in ${title}, and how is it used?`,
+        'How does society influence the choices people make here?',
+        'What would change if the balance of power shifted?'
+      ] },
+      { test: /war|battle|soldier|violence|enemy|conflict/, topics: [
+        `How does ${title} portray the human cost of conflict?`,
+        'What helps people endure fear in this book?',
+        'Can peace be found without forgetting what happened?'
+      ] },
+      { test: /faith|god|religion|prayer|spirit|soul/, topics: [
+        `What kind of meaning does ${title} find beyond everyday life?`,
+        'How does faith shape the way this book understands suffering?',
+        'Which spiritual question stays with you after this passage?'
+      ] },
+      { test: /work|money|wealth|business|success|poverty/, topics: [
+        `What does ${title} say about the price of ambition?`,
+        'How do money or work affect the people in this book?',
+        'What matters more than success in this story?'
+      ] },
+      { test: /death|loss|grief|change|freedom|guilt/, topics: [
+        `How does ${title} change the way we see loss?`,
+        'What kind of freedom is possible for these characters or ideas?',
+        'How can a painful change also create understanding?'
+      ] }
     ];
+    const matched = topicSets.filter(set => set.test.test(content)).flatMap(set => set.topics);
+    const general = [
+      `What central question does ${title} leave you thinking about?`,
+      `Which image or idea from ${title} feels hardest to forget?`,
+      'What does this passage reveal through what it leaves unsaid?',
+      'How might another person understand this moment differently?',
+      'What feeling grows stronger as this passage unfolds?',
+      'Which choice or belief deserves a closer look here?',
+      `What part of ${title} connects most clearly to life today?`,
+      'What would you ask the author about this passage?',
+      'What tension remains unresolved after this moment?',
+      'How does the language change the way you see the idea?'
+    ];
+    return [...new Set([...matched, ...general])].slice(0, 10);
   }
 
   function updateDisplay(isLoading = false, customText = '') {
@@ -4618,10 +5131,15 @@ function initTimerModal() {
       sourceText = getPageContext() || fullText.slice(0, 5).join('\n\n');
     }
 
-    if (!sourceText.trim()) return buildFallbackTopics();
+    if (!sourceText.trim()) return buildFallbackTopics(sourceText);
 
     try {
-      const prompt = `Understand the book content below and generate exactly 10 NEW discussion or reflection topics inspired by its main ideas, themes, emotions, and lessons.
+      const bookTitle = (bookTitleDisplay?.textContent || '').trim() || 'the current book';
+      const chapterTitle = (document.querySelector('.page-chapter-title')?.textContent || '').trim() || 'the current chapter';
+      const bookProfile = buildBookPromptProfile(bookTitle, chapterTitle, sourceText.slice(0, 6000), sourceText.slice(6000, 12000));
+      const prompt = `Understand this specific book and generate exactly 10 NEW discussion or reflection topics inspired by its main ideas, themes, emotions, and lessons.
+
+    ${bookProfile}
 
 Do NOT copy, extract, summarize, or rephrase topics directly from the book. Create fresh ideas based on your understanding of the book.
 
@@ -4655,13 +5173,13 @@ ${sourceText.slice(0, 12000)}`;
       if (!response.ok) {
         const serverText = await response.text().catch(() => '');
         console.warn('Groq topic generation returned non-OK:', response.status, serverText.slice(0, 200));
-        return buildFallbackTopics();
+        return buildFallbackTopics(sourceText);
       }
 
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
       const responseText = await response.text();
       if (!contentType.includes('application/json')) {
-        return parseGroqJsonArray(responseText, buildFallbackTopics());
+        return parseGroqJsonArray(responseText, buildFallbackTopics(sourceText));
       }
 
       try {
@@ -4669,14 +5187,14 @@ ${sourceText.slice(0, 12000)}`;
         const raw = data.choices?.[0]?.message?.content || '[]';
         const parsed = parseGroqJsonArray(raw, []);
         if (parsed.length) return parsed;
-        return buildFallbackTopics();
+        return buildFallbackTopics(sourceText);
       } catch (err) {
         console.error('Topic generation failed:', err);
-        return parseGroqJsonArray(responseText, buildFallbackTopics());
+        return parseGroqJsonArray(responseText, buildFallbackTopics(sourceText));
       }
     } catch (err) {
       console.error('Topic generation failed:', err);
-      return buildFallbackTopics();
+      return buildFallbackTopics(sourceText);
     }
   }
 
@@ -4813,10 +5331,26 @@ initChapterList();
 updateStats();
 
 readerArea.addEventListener('scroll', updatePageIndicator);
+if (new URLSearchParams(window.location.search).get('library') === '1') {
+  openLibraryModal();
+}
+try {
+  const selectedBookData = sessionStorage.getItem('eloquence:selectedBook');
+  if (selectedBookData) {
+    const selectedBook = JSON.parse(selectedBookData);
+    sessionStorage.removeItem('eloquence:selectedBook');
+    if (selectedBook && typeof selectedBook === 'object' && typeof selectedBook.title === 'string') {
+      void loadLibraryBook(selectedBook);
+    } else {
+      showToast('The selected book could not be found. Open it again from your library.', 'error');
+    }
+  }
+} catch (error) {
+  console.error('Selected book could not be opened:', error);
+  showToast('The selected book could not be opened. Please try again from your library.', 'error');
+}
 
-setTimeout(initTimerModal, 200);
-
-showToast('Upload a PDF to start reading, or click "Read This Page" for narration', 'info', 4000);
 </script>
+<script src="chat.js"></script>
 </body>
 </html>

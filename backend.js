@@ -26,6 +26,10 @@ cloudinary.v2.config({
 
 const app = express();
 const upload = multer({ storage: multer.memoryStorage() });
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024, files: 1 }
+});
 const cloudinaryEnabled = String(process.env.CLOUDINARY_ENABLED || 'true').toLowerCase() !== 'false';
 
 // Parse JSON bodies from the frontend
@@ -33,7 +37,15 @@ app.use(express.json({ limit: '5mb' }));
 
 // Groq API endpoint (proxied)
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_GROQ_MODEL = 'qwen/qwen3.6-27b';
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
+const DEFAULT_NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
+const DEFAULT_NVIDIA_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+const MAX_VISION_IMAGE_BYTES = 2 * 1024 * 1024;
+const NVIDIA_CHAT_TIMEOUT_MS = 60000;
+const NVIDIA_VOICE_TIMEOUT_MS = 20000;
+const GROQ_VOICE_TIMEOUT_MS = 15000;
+const NVIDIA_COOLDOWN_MS = 60000;
+let nvidiaUnavailableUntil = 0;
 
 // API key rotation for rate limiting
 let currentApiKeyIndex = 0;
@@ -53,6 +65,362 @@ function getCurrentGroqApiKey() {
   const keys = getGroqApiKeys();
   return keys[currentApiKeyIndex] || keys[0];
 }
+
+app.post('/api/transcribe', (req, res, next) => {
+  audioUpload.single('file')(req, res, error => {
+    if (!error) return next();
+    const status = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return res.status(status).json({
+      error: status === 413 ? 'Recording must be 25 MB or smaller.' : 'The audio upload could not be read.'
+    });
+  });
+}, async (req, res) => {
+  if (!getGroqApiKeys().length) {
+    return res.status(503).json({ error: 'Audio transcription requires GROQ_API_KEY to be configured on the server.' });
+  }
+  if (!req.file) return res.status(400).json({ error: 'An audio recording is required.' });
+  const audioType = req.file.mimetype.toLowerCase().split(';')[0];
+  const extensionByType = {
+    'audio/flac': 'flac',
+    'audio/m4a': 'm4a',
+    'audio/mp3': 'mp3',
+    'audio/mp4': 'm4a',
+    'audio/mpeg': 'mp3',
+    'audio/ogg': 'ogg',
+    'audio/wav': 'wav',
+    'audio/webm': 'webm',
+    'audio/x-m4a': 'm4a',
+    'audio/x-wav': 'wav'
+  };
+  const extension = extensionByType[audioType];
+  if (!extension) {
+    return res.status(415).json({ error: 'Only audio recordings can be transcribed.' });
+  }
+
+  const formData = new FormData();
+  formData.append('file', new Blob([req.file.buffer], { type: req.file.mimetype }), `practice-recording.${extension}`);
+  formData.append('model', 'whisper-large-v3');
+  formData.append('response_format', 'verbose_json');
+  formData.append('timestamp_granularities[]', 'word');
+  formData.append('timestamp_granularities[]', 'segment');
+  const language = typeof req.body.language === 'string' ? req.body.language.trim().toLowerCase() : '';
+  if (/^[a-z]{2}$/.test(language)) formData.append('language', language);
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 120000);
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${getCurrentGroqApiKey()}` },
+      body: formData,
+      signal: controller.signal
+    });
+    const responseText = await response.text();
+    if (!response.ok) {
+      console.error(`Groq audio transcription failed with HTTP ${response.status}.`);
+      return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
+        .json({ error: 'The audio transcription service could not process this recording. Please try again.' });
+    }
+
+    let result;
+    try {
+      result = JSON.parse(responseText);
+    } catch (error) {
+      console.error('Groq audio transcription returned invalid JSON:', error.message);
+      return res.status(502).json({ error: 'The audio transcription service returned an invalid response.' });
+    }
+    if (typeof result.text !== 'string' || !result.text.trim()) {
+      return res.status(422).json({ error: 'No speech could be transcribed from this recording.' });
+    }
+    return res.json({
+      text: result.text.trim(),
+      duration: Number.isFinite(result.duration) ? result.duration : null,
+      words: Array.isArray(result.words) ? result.words : []
+    });
+  } catch (error) {
+    console.error('Groq audio transcription request failed:', error.message);
+    return res.status(502).json({
+      error: error.name === 'AbortError'
+        ? 'Audio transcription timed out. Please try again.'
+        : 'The audio transcription service is unavailable. Please try again.'
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+});
+
+function getVisionImageParts(messages) {
+  const imageParts = [];
+  for (const message of messages) {
+    if (!Array.isArray(message?.content)) continue;
+    for (const part of message.content) {
+      if (part?.type === 'image_url') imageParts.push(part);
+    }
+  }
+  return imageParts;
+}
+
+function validateVisionImageParts(imageParts) {
+  for (const part of imageParts) {
+    const imageUrl = part.image_url?.url;
+    const match = typeof imageUrl === 'string'
+      ? imageUrl.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i)
+      : null;
+    if (!match || match[2].length % 4 !== 0) {
+      return 'Images must be JPEG, PNG, or WebP data URLs.';
+    }
+    const imageBytes = Buffer.from(match[2], 'base64');
+    if (imageBytes.length > MAX_VISION_IMAGE_BYTES) {
+      return 'Each resized image must be 2 MB or smaller.';
+    }
+  }
+  return '';
+}
+
+async function requestNvidiaChat(body, { timeoutMs = NVIDIA_CHAT_TIMEOUT_MS, signal } = {}) {
+  const baseUrl = (process.env.NVIDIA_BASE_URL || DEFAULT_NVIDIA_BASE_URL).replace(/\/+$/, '');
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const abortFromCaller = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
+  try {
+    const requestBody = { ...body };
+    delete requestBody.taskType;
+    const response = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${process.env.NVIDIA_API_KEY}`
+      },
+      body: JSON.stringify({
+        ...requestBody,
+        model: process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
+        top_p: requestBody.top_p ?? 0.95,
+        seed: requestBody.seed ?? 42,
+        chat_template_kwargs: requestBody.chat_template_kwargs ?? { enable_thinking: true },
+        stream: true
+      }),
+      signal: controller.signal
+    });
+    return {
+      response,
+      controller,
+      timeoutId,
+      release: () => signal?.removeEventListener('abort', abortFromCaller)
+    };
+  } catch (error) {
+    clearTimeout(timeoutId);
+    signal?.removeEventListener('abort', abortFromCaller);
+    throw error;
+  }
+}
+
+async function pipeSseResponse(upstream, res) {
+  const contentType = upstream.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream')) {
+    const text = await upstream.text();
+    res.status(upstream.status).type(contentType || 'application/json').send(text);
+    return;
+  }
+  res.status(200).set({
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no'
+  });
+  res.flushHeaders();
+  for await (const chunk of upstream.body) {
+    if (res.destroyed) break;
+    if (!res.write(chunk)) {
+      await new Promise((resolve, reject) => {
+        const onDrain = () => {
+          cleanup();
+          resolve();
+        };
+        const onClose = () => {
+          cleanup();
+          reject(new Error('The chat client disconnected.'));
+        };
+        const cleanup = () => {
+          res.off('drain', onDrain);
+          res.off('close', onClose);
+        };
+        res.once('drain', onDrain);
+        res.once('close', onClose);
+      });
+    }
+  }
+  if (!res.destroyed) res.end();
+}
+
+app.post('/api/chat', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (!Array.isArray(body.messages) || !body.messages.length) {
+    return res.status(400).json({ error: 'A non-empty messages array is required' });
+  }
+
+  const imageParts = getVisionImageParts(body.messages);
+  const imageValidationError = validateVisionImageParts(imageParts);
+  if (imageValidationError) return res.status(400).json({ error: imageValidationError });
+  if (!process.env.NVIDIA_API_KEY) {
+    return res.status(503).json({ error: 'Chat requires NVIDIA_API_KEY to be configured on the server.' });
+  }
+  if (Date.now() < nvidiaUnavailableUntil) {
+    const retryAfterSeconds = Math.ceil((nvidiaUnavailableUntil - Date.now()) / 1000);
+    res.set('Retry-After', String(retryAfterSeconds));
+    return res.status(503).json({ error: 'NVIDIA chat is temporarily unavailable. Please try again shortly.' });
+  }
+
+  let upstreamRequest;
+  let clientDisconnected = false;
+  const abortOnDisconnect = () => {
+    if (!res.writableEnded) {
+      clientDisconnected = true;
+      upstreamRequest?.controller.abort();
+    }
+  };
+  res.on('close', abortOnDisconnect);
+  try {
+    upstreamRequest = await requestNvidiaChat(body);
+    const { response } = upstreamRequest;
+    if (!response.ok) {
+      if (response.status === 429 || response.status >= 500) nvidiaUnavailableUntil = Date.now() + NVIDIA_COOLDOWN_MS;
+      const errorText = await response.text();
+      return res.status(response.status).type(response.headers.get('content-type') || 'application/json').send(errorText);
+    }
+
+    nvidiaUnavailableUntil = 0;
+    await pipeSseResponse(response, res);
+  } catch (error) {
+    if (clientDisconnected) {
+      console.debug('Chat client aborted (normal barge-in).');
+      return;
+    }
+    if (!res.destroyed) nvidiaUnavailableUntil = Date.now() + NVIDIA_COOLDOWN_MS;
+    console.error('NVIDIA chat request failed:', error.message);
+    if (res.destroyed) return;
+    if (res.headersSent) {
+      res.write(`event: error\ndata: ${JSON.stringify({ error: 'The NVIDIA chat stream was interrupted. Please try again.' })}\n\n`);
+      return res.end();
+    }
+    return res.status(502).json({ error: 'The NVIDIA chat service is unavailable. Please try again later.' });
+  } finally {
+    res.off('close', abortOnDisconnect);
+    if (upstreamRequest) {
+      clearTimeout(upstreamRequest.timeoutId);
+      upstreamRequest.release?.();
+    }
+  }
+});
+
+app.post('/api/chat/voice', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (!Array.isArray(body.messages) || !body.messages.length) {
+    return res.status(400).json({ error: 'A non-empty messages array is required' });
+  }
+
+  const voiceBody = {
+    messages: body.messages.slice(-12),
+    temperature: typeof body.temperature === 'number' ? body.temperature : 0.85,
+    max_tokens: Math.min(Math.max(Number(body.max_tokens) || 80, 1), 120),
+    stream: true
+  };
+  const clientController = new AbortController();
+  let clientDisconnected = false;
+  let upstreamRequest = null;
+  const abortOnDisconnect = () => {
+    if (!res.writableEnded) {
+      clientDisconnected = true;
+      clientController.abort();
+    }
+  };
+  res.on('close', abortOnDisconnect);
+
+  try {
+    const groqApiKeys = getGroqApiKeys();
+    if (groqApiKeys.length) {
+      const groqController = new AbortController();
+      const abortGroqForClient = () => groqController.abort();
+      clientController.signal.addEventListener('abort', abortGroqForClient, { once: true });
+      const groqTimeout = setTimeout(() => groqController.abort(), GROQ_VOICE_TIMEOUT_MS);
+      try {
+        const groqResponse = await fetch(GROQ_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${getCurrentGroqApiKey()}`
+          },
+          body: JSON.stringify({
+            ...voiceBody,
+            model: getGroqModelCandidates(process.env.GROQ_MODEL)[0]
+          }),
+          signal: groqController.signal
+        });
+        if (groqResponse.ok) {
+          await pipeSseResponse(groqResponse, res);
+          return;
+        }
+        const errorText = await groqResponse.text();
+        console.warn(`Groq voice returned ${groqResponse.status}: ${errorText.slice(0, 200)}`);
+      } catch (error) {
+        if (clientDisconnected || res.destroyed) return;
+        if (res.headersSent) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: 'Voice chat interrupted. Please try again.' })}\n\n`);
+          return res.end();
+        }
+        console.warn(`Groq voice path failed; trying NVIDIA: ${error.message}`);
+      } finally {
+        clearTimeout(groqTimeout);
+        clientController.signal.removeEventListener('abort', abortGroqForClient);
+      }
+    }
+
+    if (!process.env.NVIDIA_API_KEY) {
+      return res.status(503).json({ error: 'Voice chat requires NVIDIA_API_KEY or GROQ_API_KEY.' });
+    }
+    if (Date.now() < nvidiaUnavailableUntil) {
+      const retryAfterSeconds = Math.ceil((nvidiaUnavailableUntil - Date.now()) / 1000);
+      res.set('Retry-After', String(retryAfterSeconds));
+      return res.status(503).json({ error: 'NVIDIA chat is temporarily unavailable. Please try again shortly.' });
+    }
+
+    upstreamRequest = await requestNvidiaChat({
+      ...voiceBody,
+      top_p: typeof body.top_p === 'number' ? body.top_p : 0.95,
+      seed: Number.isInteger(body.seed) ? body.seed : 42,
+      chat_template_kwargs: { enable_thinking: false }
+    }, {
+      timeoutMs: NVIDIA_VOICE_TIMEOUT_MS,
+      signal: clientController.signal
+    });
+    if (!upstreamRequest.response.ok) {
+      if (upstreamRequest.response.status === 429 || upstreamRequest.response.status >= 500) {
+        nvidiaUnavailableUntil = Date.now() + NVIDIA_COOLDOWN_MS;
+      }
+      const errorText = await upstreamRequest.response.text();
+      return res.status(upstreamRequest.response.status)
+        .type(upstreamRequest.response.headers.get('content-type') || 'application/json')
+        .send(errorText);
+    }
+    nvidiaUnavailableUntil = 0;
+    await pipeSseResponse(upstreamRequest.response, res);
+  } catch (error) {
+    if (clientDisconnected || res.destroyed || error.name === 'AbortError') return;
+    console.error('Voice chat request failed:', error.message);
+    if (res.headersSent) {
+      res.write(`event: error\ndata: ${JSON.stringify({ error: 'Voice chat interrupted. Please try again.' })}\n\n`);
+      return res.end();
+    }
+    return res.status(502).json({ error: 'Voice chat service unavailable. Please try again.' });
+  } finally {
+    res.off('close', abortOnDisconnect);
+    if (upstreamRequest) {
+      clearTimeout(upstreamRequest.timeoutId);
+      upstreamRequest.release?.();
+    }
+  }
+});
 
 const UNSUPPORTED_GROQ_MODELS = new Set([
   'llama-3.3-70b-versatile',
@@ -126,6 +494,8 @@ function getGroqModelCandidates(requestedModel) {
 
   if (!candidates.length || UNSUPPORTED_GROQ_MODELS.has(normalized)) {
     candidates.push(DEFAULT_GROQ_MODEL);
+  } else if (normalized !== DEFAULT_GROQ_MODEL) {
+    candidates.push(DEFAULT_GROQ_MODEL);
   }
 
   return [...new Set(candidates)];
@@ -183,6 +553,21 @@ function inferBookIdentity(bookTitle, sourceText) {
   const authorMatch = text.match(/(?:written|著|by|author(?:\s+is)?|translated\s+by)\s*[:,-]?\s+([A-Z][A-Za-zÀ-ÿ' .-]{2,80})/i);
   const author = authorMatch?.[1]?.replace(/\s+(?:and|with|from)\s+.*$/i, '').trim() || '';
   return { title: String(bookTitle || '').replace(/[_-]+/g, ' ').trim(), author };
+}
+
+function inferBookFocus(sourceText) {
+  const text = String(sourceText || '').toLowerCase();
+  const signals = [
+    ['relationships and belonging', /love|marriage|family|friend|home|belong/],
+    ['power and social pressure', /power|class|politic|law|authority|society/],
+    ['conflict and survival', /war|battle|soldier|violence|enemy|survive/],
+    ['faith and spiritual meaning', /faith|god|religion|prayer|church|soul/],
+    ['ambition and material life', /work|money|wealth|business|success|poverty/],
+    ['identity and inner life', /identity|memory|dream|fear|lonely|shame|mind/],
+    ['loss and transformation', /death|loss|grief|change|aging|freedom|guilt/]
+  ];
+  const matches = signals.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
+  return matches.slice(0, 3).join(', ') || 'the ideas, relationships, setting, and tensions clearly present in the opening pages';
 }
 
 async function researchBookOnline(title, author) {
@@ -274,6 +659,7 @@ async function generateAndSaveIntroduction({ bookId, bookTitle, bookAuthor = '',
 
   try {
     const inferredIdentity = inferBookIdentity(bookTitle, sourceText);
+    const bookFocus = inferBookFocus(sourceText);
     const identity = {
       title: inferredIdentity.title,
       author: bookAuthor || inferredIdentity.author
@@ -294,7 +680,7 @@ async function generateAndSaveIntroduction({ bookId, bookTitle, bookAuthor = '',
         messages: [
           {
             role: 'system',
-            content: 'Write only a polished, professional spoken introduction for a literary audiobook. Use 3 or 4 concise, well-formed sentences in a calm, confident, human narrator voice. Establish the book identity when supported, then explain its central purpose, deeper message, lasting significance, and the value it offers the reader. Tell the listener what kind of understanding or reflection they may gain. Do not list themes, retell the six pages, quote the book, or make unsupported claims. Combine reliable online research with the six supplied opening pages when a title-and-author match is provided; otherwise rely entirely on the six pages. Do not mention research, pages, instructions, or labels.'
+            content: `Write only a polished, professional spoken introduction for this specific literary audiobook. Use 3 or 4 concise, well-formed sentences in a calm, confident, human narrator voice. The opening pages point toward these possible areas of attention: ${bookFocus}. Test those possibilities against the supplied text and make the introduction distinctive to this book rather than reusable for another book. Establish the book identity when supported, then explain its central purpose, deeper message, lasting significance, and the value it offers the reader. Tell the listener what kind of understanding or reflection they may gain. Do not list themes, retell the six pages, quote the book, or make unsupported claims. Combine reliable online research with the six supplied opening pages when a title-and-author match is provided; otherwise rely entirely on the six pages. Do not mention research, pages, instructions, or labels.`
           },
           {
             role: 'user',
@@ -441,11 +827,42 @@ async function tryLibreTranslate(text, targetLanguage) {
 }
 
 app.post('/api/groq', async (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (!Array.isArray(body.messages) || !body.messages.length) {
+    return res.status(400).json({ error: 'A non-empty messages array is required' });
+  }
+
+  const imageParts = getVisionImageParts(body.messages);
+  const imageValidationError = validateVisionImageParts(imageParts);
+  if (imageValidationError) return res.status(400).json({ error: imageValidationError });
+
+  const hasImages = imageParts.length > 0;
+  const estimatedTokens = Buffer.byteLength(JSON.stringify(body.messages), 'utf8') / 4;
+  const useNvidia = hasImages || body.taskType === 'deep_analysis' || estimatedTokens > 6000;
+  if (hasImages && !process.env.NVIDIA_API_KEY) {
+    return res.status(503).json({ error: 'Image questions require NVIDIA_API_KEY to be configured on the server.' });
+  }
+  if (useNvidia && process.env.NVIDIA_API_KEY) {
+    try {
+      const result = await requestNvidiaChat(body);
+      if (result.status < 400 || hasImages) {
+        return res.status(result.status).type(result.contentType).send(result.text);
+      }
+      console.warn(`NVIDIA text request returned HTTP ${result.status}; trying Groq fallback.`);
+    } catch (error) {
+      console.warn(`NVIDIA text request failed; trying Groq fallback: ${error.message}`);
+      if (hasImages) {
+        return res.status(502).json({ error: 'The image analysis service is unavailable. Please try again later.' });
+      }
+    }
+  }
+
   const apiKeys = getGroqApiKeys();
   if (!apiKeys.length) return res.status(500).json({ error: 'No GROQ_API_KEY configured on server' });
 
-  const body = { ...req.body };
-  const modelCandidates = getGroqModelCandidates(body.model);
+  const groqBody = { ...body };
+  delete groqBody.taskType;
+  const modelCandidates = getGroqModelCandidates(groqBody.model);
   let lastError = null;
   let lastStatus = null;
   const maxRetries = Math.min(3, modelCandidates.length + 1);
@@ -464,7 +881,7 @@ app.post('/api/groq', async (req, res) => {
       const currentModel = modelCandidatesCopy.shift();
       if (!currentModel) break;
 
-      const payload = { ...body, model: currentModel };
+      const payload = { ...groqBody, model: currentModel };
 
       try {
         console.log(`📤 Proxying to Groq (attempt ${attempt}/${maxRetries}): model=${currentModel}, messages=${payload.messages?.length || 0}`);
@@ -927,9 +1344,16 @@ const PORT = process.env.PORT || 3000;
 // Serve static frontend files from project root
 app.use(express.static(path.join(__dirname)));
 
-// Serve main frontend file at root (file is named indx.html)
+// Route the old reader URL into the unified learning app. The standalone reader
+// remains available at /indx.html when a learner opens a selected book.
+app.get('/reader', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, '/');
+});
+
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'indx.html'));
+  res.set('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'practice.html'));
 });
 
 // Simple health check
@@ -940,9 +1364,11 @@ app.get('/api/health', (req, res) => {
 // Environment debug (returns whether GROQ API key is loaded; value masked)
 app.get('/api/env', (req, res) => {
   const key = process.env.GROQ_API_KEY || '';
+  const nvidiaKey = process.env.NVIDIA_API_KEY || '';
   const cloudKey = process.env.CLOUDINARY_CLOUD_NAME || '';
   res.json({ 
     groq_key_set: !!key,
+    nvidia_key_set: !!nvidiaKey,
     cloudinary_configured: cloudKey && cloudKey !== 'your_cloud_name'
   });
 });
@@ -1142,68 +1568,103 @@ async function getExternalBooks() {
   return [...standardEbooks, ...gutenberg];
 }
 
+async function searchCloudinaryBooks() {
+  let result = null;
+  const expressions = ['folder="book"', 'folder:"book"', 'resource_type:pdf AND folder:"book"', 'folder:"book" AND format:pdf'];
+  let lastErr = null;
+
+  for (const expression of expressions) {
+    try {
+      result = await cloudinary.v2.search
+        .expression(expression)
+        .max_results(500)
+        .execute();
+      if (result) break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (!result) {
+    throw lastErr || new Error('Cloudinary search returned no result');
+  }
+
+  const validBooks = (result.resources || []).filter(file => {
+    const resourceType = file.resource_type || 'image';
+    const format = (file.format || '').toLowerCase();
+    const secureUrl = file.secure_url || '';
+    const publicId = file.public_id || '';
+    const isPdf = format === 'pdf' || /\.pdf$/i.test(secureUrl) || /\.pdf$/i.test(publicId);
+    const notStale = !!publicId && !!secureUrl && (resourceType === 'image' || resourceType === 'raw' || resourceType === 'document');
+    return isPdf && notStale;
+  });
+
+  console.log(`📚 Found ${validBooks.length} valid PDFs in Cloudinary`);
+  const books = validBooks.map(file => {
+    const resourceType = file.resource_type || 'image';
+    const format = file.format || 'pdf';
+    const publicId = file.public_id || 'book/untitled';
+    return {
+      title: publicId.split('/').pop() || 'Untitled',
+      author: 'Cloudinary',
+      public_id: publicId,
+      resource_type: resourceType,
+      format,
+      url: `/api/cloudinary-file/${encodeURIComponent(publicId)}/${encodeURIComponent(resourceType)}`,
+      secure_url: file.secure_url
+    };
+  });
+  books.forEach(queueCloudinaryBookIntroduction);
+  return books;
+}
+
+const fastCloudinaryBooks = { books: [], expiresAt: 0, loading: false, error: '' };
+
+function refreshFastCloudinaryBooks() {
+  if (fastCloudinaryBooks.loading) return;
+  fastCloudinaryBooks.loading = true;
+  fastCloudinaryBooks.error = '';
+  void searchCloudinaryBooks()
+    .then(books => {
+      fastCloudinaryBooks.books = books;
+      fastCloudinaryBooks.expiresAt = Date.now() + 60_000;
+    })
+    .catch(error => {
+      fastCloudinaryBooks.error = error.message;
+      fastCloudinaryBooks.expiresAt = Date.now() + 5_000;
+      console.error('Cloudinary library refresh failed:', error);
+    })
+    .finally(() => { fastCloudinaryBooks.loading = false; });
+}
+
 app.get('/api/cloudinary-books', async (req, res) => {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME || '';
   const apiKey = process.env.CLOUDINARY_API_KEY || '';
   const apiSecret = process.env.CLOUDINARY_API_SECRET || '';
+  const includeCatalog = req.query.includeCatalog !== 'false';
+  const cloudinaryConfigured = cloudinaryEnabled && cloudName && cloudName !== 'your_cloud_name' && apiKey && apiSecret;
 
-  if (!cloudinaryEnabled || !cloudName || cloudName === 'your_cloud_name' || !apiKey || !apiSecret) {
+  if (!includeCatalog) {
+    if (!cloudinaryConfigured) {
+      return res.json({ books: getLocalBooks(), loading: false, warning: 'Cloudinary not configured' });
+    }
+    if (req.query.refresh === 'true' && !fastCloudinaryBooks.loading) fastCloudinaryBooks.expiresAt = 0;
+    if (fastCloudinaryBooks.expiresAt <= Date.now()) refreshFastCloudinaryBooks();
+    return res.json({
+      books: [...fastCloudinaryBooks.books, ...getLocalBooks()],
+      loading: fastCloudinaryBooks.loading,
+      ...(fastCloudinaryBooks.error ? { error: fastCloudinaryBooks.error } : {})
+    });
+  }
+
+  if (!cloudinaryConfigured) {
     console.warn('⚠️ Cloudinary not configured; returning empty library list.');
     const externalBooks = await getExternalBooks();
     return res.json({ books: [...externalBooks, ...getLocalBooks()], warning: 'Cloudinary not configured' });
   }
 
   try {
-    let result = null;
-    const expressions = ['folder="book"', 'folder:"book"', 'resource_type:pdf AND folder:"book"', 'folder:"book" AND format:pdf'];
-    let lastErr = null;
-
-    for (const expression of expressions) {
-      try {
-        result = await cloudinary.v2.search
-          .expression(expression)
-          .max_results(500)
-          .execute();
-        if (result) break;
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-
-    if (!result) {
-      throw lastErr || new Error('Cloudinary search returned no result');
-    }
-
-    const validBooks = (result.resources || []).filter(file => {
-      const resourceType = file.resource_type || 'image';
-      const format = (file.format || '').toLowerCase();
-      const secureUrl = file.secure_url || '';
-      const publicId = file.public_id || '';
-      const isPdf = format === 'pdf' || /\.pdf$/i.test(secureUrl) || /\.pdf$/i.test(publicId);
-      const notStale = !!publicId && !!secureUrl && (resourceType === 'image' || resourceType === 'raw' || resourceType === 'document');
-      return isPdf && notStale;
-    });
-
-    console.log(`📚 Found ${validBooks.length} valid PDFs in Cloudinary`);
-
-    const books = validBooks.map(file => {
-      const resourceType = file.resource_type || 'image';
-      const format = file.format || 'pdf';
-      const publicId = file.public_id || 'book/untitled';
-
-      return {
-        title: publicId.split('/').pop() || 'Untitled',
-        author: 'Cloudinary',
-        public_id: publicId,
-        resource_type: resourceType,
-        format,
-        url: `/api/cloudinary-file/${encodeURIComponent(publicId)}/${encodeURIComponent(resourceType)}`,
-        secure_url: file.secure_url
-      };
-    });
-
-    books.forEach(queueCloudinaryBookIntroduction);
-
+    const books = await searchCloudinaryBooks();
     const externalBooks = await getExternalBooks();
     res.json({ books: [...books, ...externalBooks, ...getLocalBooks()] });
   } catch (err) {
@@ -1212,6 +1673,11 @@ app.get('/api/cloudinary-books', async (req, res) => {
     const externalBooks = await getExternalBooks();
     res.status(200).json({ books: [...externalBooks, ...getLocalBooks()], warning: 'Cloudinary search unavailable', details: detail });
   }
+});
+
+app.get('/api/public-books', async (_req, res) => {
+  const books = await getExternalBooks();
+  res.json({ books });
 });
 
 app.get('/api/standardebooks-file', async (req, res) => {
@@ -1353,6 +1819,7 @@ app.listen(PORT, () => {
   console.log(`\n🚀 Server listening on http://localhost:${PORT}`);
   console.log(`\n✅ Configuration Check:`);
   console.log(`   - GROQ_API_KEY: ${process.env.GROQ_API_KEY ? '✓ Set' : '✗ Not set'}`);
+  console.log(`   - NVIDIA_API_KEY: ${process.env.NVIDIA_API_KEY ? '✓ Set' : '✗ Not set'}`);
   console.log(`   - CLOUDINARY_CLOUD_NAME: ${process.env.CLOUDINARY_CLOUD_NAME ? '✓ Set' : '✗ Not set'}`);
   console.log(`   - CLOUDINARY_API_KEY: ${process.env.CLOUDINARY_API_KEY ? '✓ Set' : '✗ Not set'}`);
   console.log(`   - CLOUDINARY_API_SECRET: ${process.env.CLOUDINARY_API_SECRET ? '✓ Set' : '✗ Not set'}\n`);
