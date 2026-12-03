@@ -267,13 +267,15 @@ async function createCompressedChatImage(file) {
 
 function clearChatImage() {
   pendingImageDataUrl = '';
-  chatImagePreview.replaceChildren();
-  chatImagePreview.hidden = true;
-  chatImageInput.value = '';
+  if (chatImagePreview) {
+    chatImagePreview.replaceChildren();
+    chatImagePreview.hidden = true;
+  }
+  if (chatImageInput) chatImageInput.value = '';
 }
 
-chatImageButton.addEventListener('click', () => chatImageInput.click());
-chatImageInput.addEventListener('change', async () => {
+chatImageButton?.addEventListener('click', () => chatImageInput.click());
+chatImageInput?.addEventListener('change', async () => {
   const file = chatImageInput.files?.[0];
   if (!file) return;
   chatImageButton.disabled = true;
@@ -593,14 +595,15 @@ function hasActiveBook() {
 }
 
 function returnToChatHome() {
+  if (!landingPage) return;
   landingPage.style.display = '';
   readerMode.classList.remove('active');
   readerControls.classList.remove('active');
   document.body.classList.add('chat-home');
-  chatInput.focus();
+  chatInput?.focus();
 }
 
-window.showChatHome = returnToChatHome;
+if (landingPage) window.showChatHome = returnToChatHome;
 
 function openBookLibrary() {
   appendChatMessage('assistant', 'Of course! Let’s find a book for you. Browse the library, or upload a PDF from your device.', [
@@ -612,7 +615,7 @@ function openBookLibrary() {
 
 function continueReading() {
   if (hasActiveBook()) {
-    landingPage.style.display = 'none';
+    if (landingPage) landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
     document.body.classList.remove('chat-home');
@@ -630,6 +633,7 @@ function continueReading() {
 
 function showRecentUploads() {
   const container = document.getElementById('chatRecentBooks');
+  if (!container) return;
   if (!recentFiles.length) {
     container.replaceChildren();
     return;
@@ -652,7 +656,7 @@ function showRecentUploads() {
   clearButton.type = 'button';
   clearButton.className = 'chat-recent-clear';
   clearButton.textContent = 'Clear history';
-  clearButton.addEventListener('click', () => document.getElementById('clearRecentBtn').click());
+  clearButton.addEventListener('click', () => document.getElementById('clearRecentBtn')?.click());
   container.replaceChildren(heading, list, clearButton);
 }
 
@@ -1524,10 +1528,12 @@ function setVoiceCaption(text, who = 'user') {
 }
 
 function setVoiceConversationStatus(message, state = '') {
-  chatVoiceStatus.textContent = message;
-  chatVoiceStatus.dataset.state = state;
-  voiceConversationPageStatus.textContent = message;
-  voiceConversationPage.dataset.state = state;
+  if (chatVoiceStatus) {
+    chatVoiceStatus.textContent = message;
+    chatVoiceStatus.dataset.state = state;
+  }
+  if (voiceConversationPageStatus) voiceConversationPageStatus.textContent = message;
+  if (voiceConversationPage) voiceConversationPage.dataset.state = state;
 }
 
 function isVoiceAiBusy(voice) {
@@ -2641,11 +2647,11 @@ function runChatAction(action, sourceButton = null) {
 document.querySelectorAll('#chatWelcome [data-chat-action]').forEach(button => {
   button.addEventListener('click', () => runChatAction(button.dataset.chatAction));
 });
-chatHistoryElement.addEventListener('click', event => {
+chatHistoryElement?.addEventListener('click', event => {
   const button = event.target.closest('button[data-chat-action]');
   if (button) runChatAction(button.dataset.chatAction, button);
 });
-chatForm.addEventListener('submit', event => {
+chatForm?.addEventListener('submit', event => {
   event.preventDefault();
   const message = chatInput.value.trim();
   const imageDataUrl = pendingImageDataUrl;
@@ -2661,7 +2667,7 @@ chatForm.addEventListener('submit', event => {
   appendChatMessage('user', message);
   void handleChatText(message);
 });
-chatInput.addEventListener('keydown', event => {
+chatInput?.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
     chatForm.requestSubmit();
@@ -2669,14 +2675,16 @@ chatInput.addEventListener('keydown', event => {
 });
 
 showRecentUploads();
-document.getElementById('clearRecentBtn').addEventListener('click', () => setTimeout(showRecentUploads, 0));
-document.getElementById('speakingProgressBtn').addEventListener('click', showSpeakingProgress);
+document.getElementById('clearRecentBtn')?.addEventListener('click', () => setTimeout(showRecentUploads, 0));
+if (chatHistoryElement) {
+  document.getElementById('speakingProgressBtn')?.addEventListener('click', showSpeakingProgress);
+}
 
-chatVoiceConversationButton.addEventListener('click', toggleVoiceConversation);
-voiceConversationMic.addEventListener('click', handleVoiceConversationMicClick);
-voiceConversationEnd.addEventListener('click', leaveVoiceConversation);
-voiceConversationExit.addEventListener('click', leaveVoiceConversation);
-chatVoiceButton.addEventListener('click', () => {
+chatVoiceConversationButton?.addEventListener('click', toggleVoiceConversation);
+voiceConversationMic?.addEventListener('click', handleVoiceConversationMicClick);
+voiceConversationEnd?.addEventListener('click', leaveVoiceConversation);
+voiceConversationExit?.addEventListener('click', leaveVoiceConversation);
+chatVoiceButton?.addEventListener('click', () => {
   if (activeRoleplay) return;
   if (voiceConversation?.enabled) {
     handleVoiceConversationMicClick();

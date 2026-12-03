@@ -1817,63 +1817,6 @@ body.dark .mobile-paragraph-menu-divider {
 
     <div class="reader-container">
       <div class="reader-area" id="readerArea">
-        <!-- ===== LANDING PAGE ===== -->
-        <div class="landing-page" id="landingPage">
-          <div class="chat-home-content">
-            <div class="chat-history" id="chatHistory" aria-live="polite"></div>
-            <section class="chat-welcome" id="chatWelcome">
-              <p class="chat-eyebrow">Your personal communication coach</p>
-              <h1>Hi! What would you like to get better at today?</h1>
-              <p>Tell me what feels challenging. We’ll find one small thing to practice together.</p>
-              <div class="chat-suggestions" aria-label="Suggested activities">
-                <button class="chat-suggestion" type="button" data-chat-action="speak"><strong>Public speaking</strong><span>Find your focus and practice one step at a time</span></button>
-                <button class="chat-suggestion" type="button" data-chat-action="professional"><strong>Professional communication</strong><span>Cold calls, sales, objections, negotiation, and pitching</span></button>
-                <button class="chat-suggestion" type="button" data-chat-action="voice-conversation"><strong>Talk with AI by voice</strong><span>Start a spoken conversation now</span></button>
-              </div>
-              <button class="chat-recent-clear" type="button" data-chat-action="read">Or continue with a book</button>
-            </section>
-            <div class="chat-recent" id="chatRecentBooks"></div>
-            <div class="chat-image-preview" id="chatImagePreview" aria-live="polite" hidden></div>
-            <form class="chat-composer" id="chatForm">
-              <input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp" hidden>
-              <button class="chat-image-button" id="chatImageBtn" type="button" aria-label="Attach an image" title="Attach an image">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="8.5" cy="9" r="1.5"></circle><path d="m21 15-5-5L5 20"></path></svg>
-              </button>
-              <button class="chat-voice-button" id="chatVoiceBtn" type="button" aria-label="Record a voice message" title="Speak a message">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11z"></path></svg>
-              </button>
-              <textarea id="chatInput" rows="1" maxlength="2000" aria-label="Message your learning assistant" placeholder="Message your learning assistant…"></textarea>
-              <button id="chatSendBtn" type="submit">Send</button>
-            </form>
-            <div class="chat-voice-footer">
-              <button id="chatVoiceConversationBtn" class="chat-conversation-toggle" type="button" aria-pressed="false">Start voice conversation</button>
-              <p class="chat-hint" id="chatVoiceStatus" aria-live="polite">Voice uses your browser’s speech recognition and spoken voice. Tap the microphone to interrupt the AI; the app does not save microphone audio. Browser voice services may have their own data policies.</p>
-            </div>
-          </div>
-          <div class="upload-icon">
-            <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
-          </div>
-          <h2>Upload a PDF to begin</h2>
-          <p>Upload your document and start reading with AI-powered assistance</p>
-
-          <div class="upload-area" id="uploadArea">
-            <div class="upload-content">
-              <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
-              <span class="main-text">Click to browse or drag and drop your files</span>
-              <span class="sub-text">Supported formats: PDF</span>
-            </div>
-            <input type="file" id="uploadFileInput" accept=".pdf">
-          </div>
-
-          <div class="recent-files">
-            <div class="recent-header">
-              <span>Recent</span>
-              <a id="clearRecentBtn">Clear all</a>
-            </div>
-            <div id="recentList"></div>
-          </div>
-        </div>
-
         <!-- ===== READER MODE ===== -->
         <div class="reader-mode" id="readerMode">
           <div class="book-summary" id="bookSummary" hidden></div>
@@ -2658,6 +2601,7 @@ function executeAdvancedSearch() {
 // ===== RECENT FILES =====
 function renderRecentFiles() {
   const list = $('recentList');
+  if (!list) return;
   if (recentFiles.length === 0) {
     list.innerHTML = '';
     return;
@@ -2704,7 +2648,7 @@ function addRecentFile(name, size) {
   renderRecentFiles();
 }
 
-$('clearRecentBtn').addEventListener('click', () => {
+$('clearRecentBtn')?.addEventListener('click', () => {
   recentFiles = [];
   localStorage.setItem('recentFiles', JSON.stringify(recentFiles));
   renderRecentFiles();
@@ -3010,7 +2954,7 @@ async function loadPdfDocument(file) {
 
     bookTitleDisplay.textContent = file.name.replace(/\.pdf$/i, '');
 
-    landingPage.style.display = 'none';
+    if (landingPage) landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
     document.body.classList.remove('chat-home');
@@ -3532,7 +3476,7 @@ async function loadStandardEbook(book) {
     syncChaptersFromBook();
     currentChapter = 1;
     currentDisplayPage = 1;
-    landingPage.style.display = 'none';
+    if (landingPage) landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
     document.body.classList.remove('chat-home');
@@ -3590,7 +3534,7 @@ async function loadLocalBook(book) {
     const bookSummary = $('bookSummary');
     if (bookSummary) bookSummary.hidden = true;
 
-    landingPage.style.display = 'none';
+    if (landingPage) landingPage.style.display = 'none';
     readerMode.classList.add('active');
     readerControls.classList.add('active');
     document.body.classList.remove('chat-home');
@@ -3696,7 +3640,7 @@ $('homeBtn').addEventListener('click', () => {
 $('libraryBtn').addEventListener('click', openLibraryModal);
 $('libraryUploadBtn').addEventListener('click', () => {
   closeLibraryModal();
-  $('uploadFileInput').click();
+  $('pdfInput').click();
 });
 $('searchBtn').addEventListener('click', openSearchModal);
 
@@ -4838,47 +4782,6 @@ $('pdfInput').addEventListener('change', async function(e) {
       initSpine();
       initChapterList();
     });
-  }
-});
-
-$('uploadFileInput').addEventListener('change', async function(e) {
-  const file = e.target.files[0];
-  if (file) {
-    if (!(await isPdfFile(file))) {
-      showToast('Please select a valid PDF file.', 'error');
-      return;
-    }
-    loadPdfDocument(file).then(() => {
-      initSpine();
-      initChapterList();
-    });
-  }
-});
-
-// ===== DRAG AND DROP =====
-const uploadArea = $('uploadArea');
-
-uploadArea.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  uploadArea.classList.add('dragover');
-});
-
-uploadArea.addEventListener('dragleave', (e) => {
-  e.preventDefault();
-  uploadArea.classList.remove('dragover');
-});
-
-uploadArea.addEventListener('drop', async (e) => {
-  e.preventDefault();
-  uploadArea.classList.remove('dragover');
-  const files = e.dataTransfer.files;
-  if (files.length > 0 && await isPdfFile(files[0])) {
-    loadPdfDocument(files[0]).then(() => {
-      initSpine();
-      initChapterList();
-    });
-  } else {
-    showToast('Please drop a PDF file', 'error');
   }
 });
 
