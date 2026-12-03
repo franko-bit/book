@@ -4,33 +4,33 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>YourBook · AI Companion</title>
-  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet" />
   <style>
     /* ===== EDITORIAL DESIGN SYSTEM TOKENS ===== */
 :root {
-  --cream-bg: #faf6f0;
-  --cream-light: #fcfaf6;
-  --cream-dark: #f0e8dc;
-  --text-primary: #2c2a26;
-  --text-secondary: #5f5c57;
-  --text-muted: #8a8680;
-  --border-color: #d9d4cc;
-  --accent: #2a5f52;
-  --accent-light: #6d8a4e;
+  --cream-bg: #ffffff;
+  --cream-light: #ffffff;
+  --cream-dark: #f1f1ef;
+  --text-primary: #111111;
+  --text-secondary: #3d3d3d;
+  --text-muted: #6f6f6f;
+  --border-color: #e2e2e0;
+  --accent: #111111;
+  --accent-light: #2f4a6b;
   
-  --spectrum-gray-50: #fcfaf6;
-  --spectrum-gray-75: #faf6f0;
-  --spectrum-gray-100: #f5f1eb;
-  --spectrum-gray-200: #ebe7df;
-  --spectrum-gray-300: #d9d4cc;
-  --spectrum-gray-400: #c9c0b8;
-  --spectrum-gray-500: #b8aeaa;
-  --spectrum-gray-600: #8a8680;
-  --spectrum-gray-700: #5f5c57;
-  --spectrum-gray-800: #2c2a26;
-  --spectrum-blue-400: #2a5f52;
-  --spectrum-blue-500: #1f4540;
-  --spectrum-blue-600: #14322f;
+  --spectrum-gray-50: #ffffff;
+  --spectrum-gray-75: #ffffff;
+  --spectrum-gray-100: #f1f1ef;
+  --spectrum-gray-200: #e9e9e7;
+  --spectrum-gray-300: #e2e2e0;
+  --spectrum-gray-400: #cfcfcd;
+  --spectrum-gray-500: #9a9a98;
+  --spectrum-gray-600: #6f6f6f;
+  --spectrum-gray-700: #3d3d3d;
+  --spectrum-gray-800: #111111;
+  --spectrum-blue-400: #111111;
+  --spectrum-blue-500: #333333;
+  --spectrum-blue-600: #000000;
   --annotation-highlight: #f1a487;
   --annotation-highlight-hover: #ec9271;
   --annotation-highlight-ink: #9d3528;
@@ -42,34 +42,38 @@
   --spectrum-spacing-large: 24px;
   --spectrum-border-width: 1px;
   --spectrum-corner-radius: 0px;
+  --font: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif;
+  --panel: #c9d3df;
+  --panel-ink: #111111;
+  --dusk: #1d2d45;
 }
-.book-summary { width: 100%; max-width: 680px; margin: 0 auto 28px; padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--cream-light); color: var(--text-secondary); font: 16px/1.55 'EB Garamond', Georgia, serif; }
-.book-summary strong { display: block; margin-bottom: 4px; color: var(--text-primary); font: 700 11px/1.2 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.book-summary { width: 100%; max-width: 680px; margin: 0 auto 28px; padding: 16px 20px; border-left: 3px solid var(--accent); background: var(--cream-light); color: var(--text-secondary); font: 16px/1.55 var(--font); }
+.book-summary strong { display: block; margin-bottom: 4px; color: var(--text-primary); font: 700 11px/1.2 var(--font), sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 
 body.dark {
-  --cream-bg: #222;
-  --cream-light: #2a2a2a;
-  --cream-dark: #1a1a1a;
-  --text-primary: #e8e3dd;
-  --text-secondary: #b8b1a8;
-  --text-muted: #7a7a7a;
-  --border-color: #3f3f3f;
-  --accent: #9ab87a;
-  --accent-light: #c6d4b0;
+  --cream-bg: #121417;
+  --cream-light: #181b1f;
+  --cream-dark: #24282e;
+  --text-primary: #f2f2f0;
+  --text-secondary: #c9cacc;
+  --text-muted: #8f9398;
+  --border-color: #30343a;
+  --accent: #f2f2f0;
+  --accent-light: #c9d3df;
   
-  --spectrum-gray-50: #1a1a1a;
-  --spectrum-gray-75: #222;
-  --spectrum-gray-100: #2a2a2a;
-  --spectrum-gray-200: #323232;
-  --spectrum-gray-300: #3f3f3f;
-  --spectrum-gray-400: #4a4a4a;
-  --spectrum-gray-500: #5a5a5a;
-  --spectrum-gray-600: #7a7a7a;
-  --spectrum-gray-700: #b8b1a8;
-  --spectrum-gray-800: #e8e3dd;
-  --spectrum-blue-400: #9ab87a;
-  --spectrum-blue-500: #7a9a5a;
-  --spectrum-blue-600: #5a7a3a;
+  --spectrum-gray-50: #121417;
+  --spectrum-gray-75: #121417;
+  --spectrum-gray-100: #181b1f;
+  --spectrum-gray-200: #24282e;
+  --spectrum-gray-300: #30343a;
+  --spectrum-gray-400: #444950;
+  --spectrum-gray-500: #666b72;
+  --spectrum-gray-600: #8f9398;
+  --spectrum-gray-700: #c9cacc;
+  --spectrum-gray-800: #f2f2f0;
+  --spectrum-blue-400: #f2f2f0;
+  --spectrum-blue-500: #d6d6d4;
+  --spectrum-blue-600: #bcbcba;
   --annotation-highlight: #9f4b3d;
   --annotation-highlight-hover: #b75b49;
   --annotation-highlight-ink: #ffd8cc;
@@ -78,7 +82,7 @@ body.dark {
 /* ===== RESET & BASE ===== */
 * { margin:0; padding:0; box-sizing:border-box; }
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--cream-bg);
   color: var(--text-primary);
   line-height: 1.6;
@@ -181,7 +185,7 @@ body.dark .icon-btn:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Inter', sans-serif;
+  font-family: var(--font), sans-serif;
 }
 
 /* ===== MAIN CONTENT ===== */
@@ -214,7 +218,7 @@ body.dark .header-bar {
   border-bottom: 1px solid var(--border-color);
 }
 .book-title {
-  font-family: 'EB Garamond', serif;
+  font-family: var(--font);
   font-size: 16px;
   font-weight: 500;
   white-space: nowrap;
@@ -255,7 +259,7 @@ body.dark .reading-stats { color: var(--text-secondary); }
   margin: 0;
   background: var(--cream-bg);
   color: var(--text-primary);
-  font: 600 14px 'Inter', sans-serif;
+  font: 600 14px var(--font), sans-serif;
 }
 .book-loading-overlay[hidden] { display: none; }
 .book-loading-spinner {
@@ -514,7 +518,7 @@ body.dark .recent-item .file-status {
 }
 
 .chapter-header {
-  font-family: 'EB Garamond', serif;
+  font-family: var(--font);
   font-size: 38px;
   font-weight: 400;
   margin-bottom: 8px;
@@ -558,7 +562,7 @@ body.dark .page-block {
   font-weight: 400;
   letter-spacing: 1px;
   color: #888780;
-  font-family: 'EB Garamond', serif;
+  font-family: var(--font);
 }
 body.dark .page-number {
   color: #7a7a7a;
@@ -572,7 +576,7 @@ body.dark .page-number {
   letter-spacing: 2px;
   margin-bottom: 2rem;
   color: #2c2c2a;
-  font-family: 'EB Garamond', serif;
+  font-family: var(--font);
 }
 body.dark .page-chapter-title {
   color: #e8e3dd;
@@ -580,7 +584,7 @@ body.dark .page-chapter-title {
 
 /* ===== TEXT CONTENT - BOOK STYLING ===== */
 .text-content {
-  font-family: 'EB Garamond', Georgia, 'Times New Roman', serif !important;
+  font-family: var(--font) !important;
   color: #2c2c2a;
   user-select: text;
   position: relative;
@@ -598,7 +602,7 @@ body.dark .text-content {
   text-align: justify;
   font-size: 17px;
   line-height: 1.8;
-  font-family: 'EB Garamond', Georgia, 'Times New Roman', serif !important;
+  font-family: var(--font) !important;
   position: relative;
   word-spacing: 0.02em;
   padding-top: 0;
@@ -763,7 +767,7 @@ body.dark .reader-controls {
   font-size: 13px;
   color: var(--spectrum-gray-700);
   padding: 6px 14px;
-  font-family: 'Inter', inherit;
+  font-family: var(--font), inherit;
   font-weight: 500;
   transition: background 0.2s, color 0.2s;
   border-radius: 4px;
@@ -942,7 +946,7 @@ body.dark .highlight-shape {
   box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.12);
 }
 body.dark .modal { background: var(--cream-light); border-color: var(--border-color); box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.3); }
-.modal-title { font-family: 'EB Garamond', serif; font-size: 26px; font-weight: 500; margin-bottom: 20px; color: var(--text-primary); letter-spacing: -0.01em; }
+.modal-title { font-family: var(--font); font-size: 26px; font-weight: 500; margin-bottom: 20px; color: var(--text-primary); letter-spacing: -0.01em; }
 body.dark .modal-title { color: var(--text-primary); }
 .library-count {
   display: inline-flex;
@@ -983,20 +987,20 @@ body.dark .modal-close { color: #b0a89c; }
 }
 .library-modal .modal::before { content: ''; display: block; height: 5px; flex: 0 0 5px; background: var(--accent); }
 .library-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 38px 52px 24px; }
-.library-header .library-upload-btn { min-height: 38px; margin-left: auto; padding: 0 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px 'Inter', sans-serif; cursor: pointer; }
+.library-header .library-upload-btn { min-height: 38px; margin-left: auto; padding: 0 14px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px var(--font), sans-serif; cursor: pointer; }
 .library-header .library-upload-btn:hover { background: var(--spectrum-blue-500); }
-.library-header .modal-title { margin: 0; font-family: 'EB Garamond', serif; font-size: clamp(2.3rem, 5vw, 4rem); font-weight: 500; line-height: .9; letter-spacing: -.045em; }
+.library-header .modal-title { margin: 0; font-family: var(--font); font-size: clamp(2.3rem, 5vw, 4rem); font-weight: 500; line-height: .9; letter-spacing: -.045em; }
 .library-eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .library-count { min-width: auto; padding: 0 0 4px; border-radius: 0; background: none; color: var(--text-muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
 body.dark .library-count { background: none; color: var(--text-muted); }
 .library-toolbar { display: flex; gap: 10px; align-items: center; padding: 18px 52px; border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color); }
-.library-toolbar::before { content: '⌕'; color: var(--text-muted); font: 24px/1 'EB Garamond', serif; }
+.library-toolbar::before { content: '⌕'; color: var(--text-muted); font: 24px/1 var(--font); }
 .library-search-wrap { flex: 1; display: flex; align-items: center; gap: 10px; color: var(--text-muted); }
 .library-search-wrap svg { width: 18px; height: 18px; flex: 0 0 auto; fill: currentColor; }
-.library-toolbar input { width: 100%; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: 500 15px 'Inter', sans-serif; }
+.library-toolbar input { width: 100%; min-width: 0; height: 32px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: 500 15px var(--font), sans-serif; }
 .library-toolbar input::placeholder { color: var(--text-muted); }
-.library-toolbar select { height: 38px; min-width: 170px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); padding: 0 10px; font: 500 13px 'Inter', sans-serif; }
-.library-toolbar button { height: 38px; padding: 0 18px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 12px 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: background 150ms ease, transform 150ms ease; }
+.library-toolbar select { height: 38px; min-width: 170px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); padding: 0 10px; font: 500 13px var(--font), sans-serif; }
+.library-toolbar button { height: 38px; padding: 0 18px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 12px var(--font), sans-serif; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: background 150ms ease, transform 150ms ease; }
 .library-toolbar button:hover { background: var(--spectrum-blue-500); transform: translateY(-1px); }
 .library-books { flex: 1; min-height: 0; overflow-y: auto; padding: 32px 52px 48px; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 20px; align-content: start; }
 .gutendex-book { min-height: 252px; padding: 22px 22px 18px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; cursor: pointer; background: var(--cream-bg); border: 1px solid var(--border-color); color: var(--text-primary); box-shadow: none; transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
@@ -1004,16 +1008,16 @@ body.dark .library-count { background: none; color: var(--text-muted); }
 .gutendex-book::after { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: var(--accent); }
 .gutendex-book:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 12px 24px rgba(44, 42, 38, .12); }
 .gutendex-book:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.gutendex-book .book-index { position: absolute; top: 18px; right: 18px; color: var(--text-muted); font: 500 12px 'EB Garamond', serif; }
+.gutendex-book .book-index { position: absolute; top: 18px; right: 18px; color: var(--text-muted); font: 500 12px var(--font); }
 .gutendex-book .book-mark { position: absolute; top: 0; left: 25px; width: 19px; height: 33px; background: var(--accent-light); opacity: .85; }
 .gutendex-book .book-mark::after { content: ''; position: absolute; bottom: -1px; width: 0; height: 0; border-left: 9.5px solid transparent; border-right: 9.5px solid transparent; border-bottom: 8px solid var(--cream-bg); }
-.gutendex-book .book-source-badge { display: inline-flex; position: absolute; top: 16px; left: 54px; max-width: calc(100% - 86px); padding: 4px 7px; border: 1px solid var(--border-color); color: var(--text-muted); font: 700 9px/1 'Inter', sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gutendex-book .book-source-badge { display: inline-flex; position: absolute; top: 16px; left: 54px; max-width: calc(100% - 86px); padding: 4px 7px; border: 1px solid var(--border-color); color: var(--text-muted); font: 700 9px/1 var(--font), sans-serif; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gutendex-book .book-cover { position: relative; align-self: center; width: min(100%, 132px); height: 148px; margin: 0 auto auto; object-fit: cover; object-position: center; border: 1px solid var(--border-color); box-shadow: 4px 5px 0 rgba(44, 42, 38, .08); background: var(--cream-dark); }
-.gutendex-book .title { display: block; position: relative; margin: 0 0 8px; font: 500 clamp(1rem, 1.35vw, 1.2rem)/1.12 'EB Garamond', serif; letter-spacing: 0; overflow-wrap: anywhere; word-break: break-word; }
+.gutendex-book .title { display: block; position: relative; margin: 0 0 8px; font: 500 clamp(1rem, 1.35vw, 1.2rem)/1.12 var(--font); letter-spacing: 0; overflow-wrap: anywhere; word-break: break-word; }
 .gutendex-book .author { display: block; position: relative; min-height: 1.2em; color: var(--text-muted); font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
 .gutendex-book .action { display: block; position: relative; margin-top: 20px; color: var(--accent); font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .gutendex-book .action::after { content: ' →'; }
-.library-empty, .library-status { grid-column: 1 / -1; padding: 64px 20px; color: var(--text-muted); text-align: center; font: 500 17px 'EB Garamond', serif; }
+.library-empty, .library-status { grid-column: 1 / -1; padding: 64px 20px; color: var(--text-muted); text-align: center; font: 500 17px var(--font); }
 .library-modal .modal-close { top: 22px; right: 28px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 23px; line-height: 1; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; }
 .library-modal .modal-close:hover { background: var(--cream-dark); border-color: var(--border-color); }
 body.dark .library-modal .modal { box-shadow: 0 24px 70px rgba(0,0,0,.45); }
@@ -1049,19 +1053,19 @@ body.dark .gutendex-book .book-mark::after { border-bottom-color: var(--cream-bg
 .timer-modal .content { flex: 1 1 330px; min-width: 240px; }
 .timer-modal .content::before { content: 'Reflection prompt'; display: block; margin-bottom: 10px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
 .timer-modal .heading-wrap { margin: 0 0 18px; min-height: 94px; display: flex; align-items: flex-start; }
-.timer-modal #mainHeading { margin: 0; color: var(--text-primary); font: 500 clamp(2rem, 4vw, 3.2rem)/.98 'EB Garamond', serif; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.timer-modal .supporting { min-height: 1.5rem; margin: 0 0 26px; color: var(--text-secondary); font: italic 15px/1.55 'EB Garamond', serif; }
+.timer-modal #mainHeading { margin: 0; color: var(--text-primary); font: 500 clamp(2rem, 4vw, 3.2rem)/.98 var(--font); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.timer-modal .supporting { min-height: 1.5rem; margin: 0 0 26px; color: var(--text-secondary); font: italic 15px/1.55 var(--font); }
 .timer-modal .timer-language { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; color: var(--text-muted); font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.timer-modal .timer-language select { padding: 7px 27px 7px 9px; border: 1px solid var(--border-color); border-radius: 0; background: var(--cream-bg); color: var(--text-primary); font: 600 12px 'Inter', sans-serif; }
+.timer-modal .timer-language select { padding: 7px 27px 7px 9px; border: 1px solid var(--border-color); border-radius: 0; background: var(--cream-bg); color: var(--text-primary); font: 600 12px var(--font), sans-serif; }
 .timer-modal .btn-group { display: flex; flex-wrap: wrap; gap: 10px; }
-.timer-modal .btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 0; cursor: pointer; font: 800 11px 'Inter', sans-serif; letter-spacing: .1em; text-transform: uppercase; transition: transform 150ms ease, background 150ms ease; }
+.timer-modal .btn { min-height: 40px; padding: 0 16px; border: 1px solid var(--accent); border-radius: 0; cursor: pointer; font: 800 11px var(--font), sans-serif; letter-spacing: .1em; text-transform: uppercase; transition: transform 150ms ease, background 150ms ease; }
 .timer-modal .btn:hover { transform: translateY(-2px); }
 .timer-modal .btn-spin { background: var(--accent); color: var(--cream-light); }
 .timer-modal .btn-spin:hover { background: var(--spectrum-blue-500); }
 .timer-modal .btn-spin:disabled { cursor: wait; opacity: .55; transform: none; }
 .timer-modal .btn-timer { background: transparent; color: var(--accent); }
 .timer-modal .btn-timer:hover { background: var(--cream-dark); }
-.timer-modal .timer-text { fill: var(--text-primary); font: 500 44px 'EB Garamond', serif; dominant-baseline: central; text-anchor: middle; letter-spacing: 1px; }
+.timer-modal .timer-text { fill: var(--text-primary); font: 500 44px var(--font); dominant-baseline: central; text-anchor: middle; letter-spacing: 1px; }
 .timer-modal .modal-close { position: absolute; top: 20px; right: 22px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: var(--text-secondary); font-size: 24px; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; }
 .timer-modal .modal-close:hover { border-color: var(--border-color); background: var(--cream-dark); }
 body.dark .timer-modal .modal { box-shadow: 0 24px 70px rgba(0,0,0,.45); }
@@ -1086,7 +1090,7 @@ body.dark .timer-modal .modal { box-shadow: 0 24px 70px rgba(0,0,0,.45); }
   border: 1px solid var(--border-color);
   border-left: 4px solid var(--alert-accent);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.18);
-  font: 600 13px/1.4 'Inter', sans-serif;
+  font: 600 13px/1.4 var(--font), sans-serif;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1184,7 +1188,7 @@ body.chat-home .landing-page {
 .chat-home-content { display: flex; flex: 1; flex-direction: column; width: 100%; min-height: 100%; margin: 0 auto; }
 .chat-welcome { width: 100%; margin: auto auto 32px; }
 .chat-eyebrow { margin-bottom: 12px; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
-.chat-welcome h1 { max-width: 680px; margin-bottom: 12px; color: var(--text-primary); font: 500 clamp(2.4rem, 6vw, 4.4rem)/.99 'EB Garamond', Georgia, serif; letter-spacing: -.035em; }
+.chat-welcome h1 { max-width: 680px; margin-bottom: 12px; color: var(--text-primary); font: 500 clamp(2.4rem, 6vw, 4.4rem)/.99 var(--font); letter-spacing: -.035em; }
 .chat-welcome > p { max-width: 590px; color: var(--text-secondary); font-size: 15px; }
 .chat-suggestions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 26px 0 22px; }
 .chat-suggestion { min-height: 78px; padding: 15px 16px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); text-align: left; cursor: pointer; transition: border-color 150ms ease, transform 150ms ease, background 150ms ease; }
@@ -1193,9 +1197,9 @@ body.chat-home .landing-page {
 .chat-suggestion strong { display: block; margin-bottom: 4px; font-size: 13px; }
 .chat-suggestion span { color: var(--text-muted); font-size: 11px; line-height: 1.45; }
 .chat-composer { display: flex; align-items: flex-end; gap: 10px; width: 100%; padding: 10px; border: 1px solid var(--border-color); background: var(--cream-light); box-shadow: 0 8px 30px rgba(0,0,0,.08); }
-.chat-composer textarea { flex: 1; min-width: 0; min-height: 42px; max-height: 150px; resize: vertical; padding: 11px 12px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: 14px/1.5 'Inter', sans-serif; }
+.chat-composer textarea { flex: 1; min-width: 0; min-height: 42px; max-height: 150px; resize: vertical; padding: 11px 12px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: 14px/1.5 var(--font), sans-serif; }
 .chat-composer textarea::placeholder { color: var(--text-muted); }
-.chat-composer button, .chat-inline-action { min-height: 42px; padding: 0 15px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 12px 'Inter', sans-serif; cursor: pointer; }
+.chat-composer button, .chat-inline-action { min-height: 42px; padding: 0 15px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 12px var(--font), sans-serif; cursor: pointer; }
 .chat-composer button:disabled { opacity: .5; cursor: wait; }
 .chat-composer .chat-image-button { display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; padding: 0; border-color: var(--border-color); background: transparent; color: var(--text-secondary); }
 .chat-image-button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
@@ -1205,7 +1209,7 @@ body.chat-home .landing-page {
 .chat-image-preview button { min-height: 34px; padding: 0 10px; border: 1px solid var(--border-color); background: transparent; color: var(--text-primary); cursor: pointer; }
 .chat-image-preview button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-voice-footer { display: none; }
-.chat-conversation-toggle { min-height: 30px !important; padding: 0 10px !important; border: 1px solid var(--border-color) !important; background: transparent !important; box-shadow: none !important; color: var(--text-secondary) !important; font: 600 10px 'Inter', sans-serif !important; }
+.chat-conversation-toggle { min-height: 30px !important; padding: 0 10px !important; border: 1px solid var(--border-color) !important; background: transparent !important; box-shadow: none !important; color: var(--text-secondary) !important; font: 600 10px var(--font), sans-serif !important; }
 .chat-conversation-toggle[aria-pressed="true"] { border-color: var(--accent) !important; background: var(--teal-bg, #dcefec) !important; color: var(--accent) !important; }
 .chat-conversation-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-hint { padding: 9px 0 0; color: var(--text-muted); font-size: 10px; text-align: center; }
@@ -1222,44 +1226,44 @@ body.dark .chat-message-bubble { background: #303742; }
 body.dark .chat-message.user .chat-message-bubble { background: #414354; }
 body.dark .chat-message-text { color: #f2f0ed; }
 .chat-message-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.chat-message-tools button { min-height: 30px; padding: 0 10px; border: 1px solid var(--border-color); background: var(--cream-bg); color: var(--text-primary); font: 600 10px 'Inter', sans-serif; cursor: pointer; }
+.chat-message-tools button { min-height: 30px; padding: 0 10px; border: 1px solid var(--border-color); background: var(--cream-bg); color: var(--text-primary); font: 600 10px var(--font), sans-serif; cursor: pointer; }
 .chat-message-tools button:hover { border-color: var(--accent); }
 .chat-message-tools .chat-inline-action { border-color: var(--accent); background: var(--accent); color: var(--cream-light); }
 .chat-speech-card { width: 100%; margin-top: 9px; padding: 12px; border: 1px solid var(--border-color); background: var(--cream-bg); }
-.chat-speech-card h3 { margin-bottom: 6px; font: 500 20px/1.2 'EB Garamond', Georgia, serif; }
+.chat-speech-card h3 { margin-bottom: 6px; font: 500 20px/1.2 var(--font); }
 .chat-speech-meta { margin-bottom: 10px; color: var(--text-muted); font-size: 10px; }
 .chat-speech-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.chat-speech-controls select, .chat-speech-controls button { min-height: 34px; padding: 0 9px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 600 10px 'Inter', sans-serif; }
+.chat-speech-controls select, .chat-speech-controls button { min-height: 34px; padding: 0 9px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 600 10px var(--font), sans-serif; }
 .chat-speech-controls button { cursor: pointer; }
 .chat-speech-controls button:disabled { opacity: .45; cursor: not-allowed; }
 .chat-speech-status { min-height: 18px; margin-top: 8px; color: var(--text-secondary); font-size: 11px; }
 .chat-speaking-reflection { display: grid; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color); }
 .chat-speaking-reflection label { color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
-.chat-speaking-reflection textarea { width: 100%; min-height: 78px; padding: 10px; resize: vertical; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 12px/1.5 'Inter', sans-serif; }
-.chat-speaking-reflection button { justify-self: start; min-height: 36px; padding: 0 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-speaking-reflection textarea { width: 100%; min-height: 78px; padding: 10px; resize: vertical; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 12px/1.5 var(--font), sans-serif; }
+.chat-speaking-reflection button { justify-self: start; min-height: 36px; padding: 0 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px var(--font), sans-serif; cursor: pointer; }
 .chat-speaking-reflection button:disabled { opacity: .5; cursor: wait; }
 .chat-roleplay-card { display: grid; gap: 12px; }
 .chat-roleplay-description { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.55; }
 .chat-roleplay-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
 .chat-roleplay-field { display: grid; flex: 1 1 180px; gap: 5px; color: var(--text-secondary); font-size: 11px; font-weight: 600; }
-.chat-roleplay-field select { min-height: 38px; padding: 0 10px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 12px 'Inter', sans-serif; }
+.chat-roleplay-field select { min-height: 38px; padding: 0 10px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 12px var(--font), sans-serif; }
 .chat-roleplay-voice { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); font-size: 11px; }
 .chat-roleplay-voice input { accent-color: var(--accent); }
 .chat-roleplay-status { min-height: 18px; margin: 0; color: var(--text-secondary); font-size: 11px; }
 .chat-roleplay-note { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.5; }
-.chat-roleplay-card button { min-height: 36px; width: fit-content; padding: 0 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-roleplay-card button { min-height: 36px; width: fit-content; padding: 0 12px; border: 1px solid var(--accent); background: var(--accent); color: var(--cream-light); font: 700 11px var(--font), sans-serif; cursor: pointer; }
 .chat-roleplay-card button:disabled { opacity: .5; cursor: wait; }
 .chat-roleplay-card button:focus-visible, .chat-roleplay-field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-roleplay-card .chat-roleplay-secondary { border-color: var(--border-color); background: var(--cream-light); color: var(--text-primary); }
 .chat-voice-button { display: inline-flex; flex: 0 0 42px; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--border-color) !important; background: transparent !important; color: var(--text-secondary) !important; }
 .chat-voice-button svg { width: 19px; height: 19px; fill: currentColor; }
 .chat-voice-button.listening { border-color: #b94a48 !important; color: #b94a48 !important; }
-.chat-message-audio { margin: 6px 0 0 6px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font: 600 10px 'Inter', sans-serif; cursor: pointer; }
+.chat-message-audio { margin: 6px 0 0 6px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font: 600 10px var(--font), sans-serif; cursor: pointer; }
 .chat-message-audio:hover { color: var(--accent); }
 .chat-goal-card { display: grid; gap: 12px; }
-.chat-goal-card h3 { margin: 0; font: 500 20px/1.2 'EB Garamond', Georgia, serif; }
+.chat-goal-card h3 { margin: 0; font: 500 20px/1.2 var(--font); }
 .chat-goal-levels { display: flex; flex-wrap: wrap; gap: 7px; }
-.chat-goal-levels button { min-height: 34px; padding: 0 11px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-goal-levels button { min-height: 34px; padding: 0 11px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-primary); font: 600 11px var(--font), sans-serif; cursor: pointer; }
 .chat-goal-levels button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--cream-light); }
 .chat-goal-card p { margin: 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 .chat-goal-levels button:focus-visible, .chat-message-audio:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1268,9 +1272,9 @@ body.dark .chat-message-text { color: #f2f0ed; }
 .chat-recent:empty { display: none; }
 .chat-recent-heading { margin: 0 0 8px; color: var(--text-muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .chat-recent-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.chat-recent-item { min-height: 35px; padding: 0 11px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-secondary); font: 600 11px 'Inter', sans-serif; cursor: pointer; }
+.chat-recent-item { min-height: 35px; padding: 0 11px; border: 1px solid var(--border-color); background: var(--cream-light); color: var(--text-secondary); font: 600 11px var(--font), sans-serif; cursor: pointer; }
 .chat-recent-item:hover { border-color: var(--accent); color: var(--text-primary); }
-.chat-recent-clear { padding: 0; border: 0; background: none; color: var(--text-muted); font: 600 10px 'Inter', sans-serif; cursor: pointer; text-decoration: underline; }
+.chat-recent-clear { padding: 0; border: 0; background: none; color: var(--text-muted); font: 600 10px var(--font), sans-serif; cursor: pointer; text-decoration: underline; }
 body.chat-home .recent-files { margin-top: 10px; }
 body.chat-home .recent-item { background: var(--cream-light); border: 1px solid var(--border-color); }
 body.chat-home .landing-page > .recent-files { display: none; }
@@ -1331,11 +1335,11 @@ body.voice-only-mode .voice-conversation-page {
   border: 1px solid var(--border-color);
   background: var(--cream-light);
   color: var(--text-secondary);
-  font: 600 12px 'Inter', sans-serif;
+  font: 600 12px var(--font), sans-serif;
   cursor: pointer;
 }
-.voice-conversation-title { margin: 0 0 8px; font: 500 clamp(2.2rem, 6vw, 4rem)/1 'EB Garamond', Georgia, serif; }
-.voice-conversation-subtitle { margin: 0; color: var(--text-secondary); font: 15px/1.5 'EB Garamond', Georgia, serif; }
+.voice-conversation-title { margin: 0 0 8px; font: 500 clamp(2.2rem, 6vw, 4rem)/1 var(--font); }
+.voice-conversation-subtitle { margin: 0; color: var(--text-secondary); font: 15px/1.5 var(--font); }
 .voice-wave {
   display: flex;
   width: min(460px, 85vw);
@@ -1384,7 +1388,7 @@ body.voice-only-mode .voice-conversation-page[data-state="error"] .voice-wave sp
   min-height: 48px;
   margin: 0 0 22px;
   color: var(--text-secondary);
-  font: 15px/1.5 'Inter', sans-serif;
+  font: 15px/1.5 var(--font), sans-serif;
 }
 .voice-conversation-mic {
   display: inline-flex;
@@ -1410,7 +1414,7 @@ body.voice-only-mode .voice-conversation-page[data-state="error"] .voice-wave sp
   border: 0;
   background: transparent;
   color: var(--text-muted);
-  font: 600 12px 'Inter', sans-serif;
+  font: 600 12px var(--font), sans-serif;
   cursor: pointer;
 }
 .voice-conversation-end:hover { color: var(--text-primary); }
@@ -1785,6 +1789,100 @@ body.dark .mobile-paragraph-menu-divider {
     body.reader-only .mobile-paragraph-menu,
     body.reader-only .selection-toolbar { display: none !important; }
   </style>
+
+  <style>
+    /* ===== DESIGN SYSTEM LAYER: architectural editorial ===== */
+    body, button, input, select, textarea { font-family: var(--font); }
+    body { -webkit-font-smoothing: antialiased; }
+    /* sentence case, no tracking */
+    body *:not(svg):not(path) { text-transform: none !important; letter-spacing: normal !important; }
+    /* flat surfaces, square corners */
+    .page-block, .modal, .library-modal .modal, .timer-modal .modal, .chat-composer, .gutendex-book, .gutendex-book:hover,
+    .toast, .selection-toolbar, .highlight-menu, .reader-controls, .mobile-paragraph-menu,
+    body.dark .page-block, body.dark .modal { box-shadow: none !important; }
+    .modal, .upload-area, .recent-item, .recent-item .file-icon, .chat-message-bubble, .toast, .highlight-menu,
+    .mobile-paragraph-menu, .reader-controls, .reader-controls .control-btn, .selection-toolbar,
+    .selection-toolbar button, .modal input, .modal select, .chat-speech-card { border-radius: 0 !important; }
+
+    /* large, light headlines */
+    .chat-welcome h1, .library-header .modal-title, .timer-modal #mainHeading, .voice-conversation-title,
+    .modal-title, .landing-page h2, .chat-speech-card h3, .chat-goal-card h3 {
+      font-weight: 400; line-height: 1.08;
+    }
+    .modal-title { font-size: 30px; }
+    .chapter-header, .page-chapter-title { font-weight: 400; }
+    .page-chapter-title { text-align: left; font-size: 28px; line-height: 1.15; color: var(--text-primary); }
+    .book-summary { border: 0; border-block: 1px solid var(--border-color); padding: 20px 0; font-size: 20px; line-height: 1.4; color: var(--text-primary); }
+    .book-summary strong { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+
+    /* reading page: open white, no frame, left aligned */
+    .page-block, body.dark .page-block { border: 0; border-top: 1px solid var(--border-color); }
+    .text-content p { text-align: left; line-height: 1.7; word-spacing: normal; }
+    .text-content p.paragraph-first { text-indent: 0; }
+    .page-number { color: var(--text-muted); font-size: 12px; }
+
+    /* chrome */
+    .sidebar-left, .sidebar-right { background: var(--cream-bg); }
+    .icon-btn, body.dark .icon-btn { border-color: transparent; border-radius: 6px; background: transparent; }
+    .icon-btn:hover, body.dark .icon-btn:hover { border-color: transparent; background: var(--cream-dark); }
+    .header-actions a.icon-btn { width: auto; padding: 0 4px; font-size: 13px !important; border-radius: 0; border-bottom: 1px solid var(--text-primary); height: 28px; }
+    .header-actions #darkModeToggle { width: 32px; height: 32px; background: #2b3441; color: #fff; }
+    .icon-btn .badge { background: var(--accent); color: var(--cream-bg); border-radius: 999px; }
+    .book-title { font-size: 14px; font-weight: 400; }
+    .reader-controls .control-btn:hover { color: var(--text-primary); }
+
+    /* buttons: solid black pill; secondary actions are underlined text */
+    .library-header .library-upload-btn, .library-toolbar button, .timer-modal .btn-spin, .chat-composer > button:not(.chat-image-button):not(.chat-voice-button),
+    .chat-speaking-reflection button, #searchExecuteBtn { border-radius: 999px !important; font-weight: 500; font-size: 13px; }
+    .timer-modal .btn { font-size: 13px; font-weight: 500; }
+    .timer-modal .btn-spin { padding: 0 28px; }
+    .timer-modal .btn-timer { border: 0; border-bottom: 1px solid var(--text-primary); padding: 0; color: var(--text-primary); }
+    .timer-modal .btn:hover, .library-toolbar button:hover, .gutendex-book:hover, .chat-suggestion:hover { transform: none; }
+    .modal-close, .timer-modal .modal-close, .library-modal .modal-close { width: 32px; height: 32px; border-radius: 999px; border: 1px solid var(--border-color); font-size: 14px; }
+    :focus-visible { outline: 2px solid #2f6fd6; outline-offset: 2px; }
+
+    /* modals */
+    .library-modal, .timer-modal { backdrop-filter: none; background: rgba(17, 24, 36, .6); }
+    .library-modal .modal::before, .timer-modal .modal::before, .library-toolbar::before, .gutendex-book::before,
+    .gutendex-book::after, .gutendex-book .book-mark { display: none; }
+    .timer-modal .content::before { text-transform: none; letter-spacing: normal; color: var(--text-muted); font-weight: 400; font-size: 13px; }
+    .timer-modal .timer-wrapper { border: 0; background: transparent; }
+    .timer-modal .supporting { font-style: normal; }
+    .timer-modal .timer-text { font-weight: 400; }
+
+    /* library cards: the pale blue panel with a cut corner and a round plus */
+    .gutendex-book, body.dark .gutendex-book {
+      background: var(--panel); color: var(--panel-ink); border: 0; border-radius: 0;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+    }
+    .gutendex-book:focus-visible { outline: 2px solid var(--panel-ink); outline-offset: -5px; }
+    .gutendex-book .title { color: var(--panel-ink); font-weight: 400; font-size: 1.25rem; }
+    .gutendex-book .author, .gutendex-book .book-index { color: #37414f; }
+    .gutendex-book .book-index { right: auto; left: 18px; }
+    .gutendex-book .action { color: var(--panel-ink); font-size: 12px; font-weight: 500; text-decoration: underline; text-underline-offset: 4px; }
+    .gutendex-book .action::after { content: '+'; position: absolute; right: 0; top: -8px; width: 30px; height: 30px; border: 1px solid var(--panel-ink); border-radius: 50%; display: grid; place-items: center; font-size: 18px; font-weight: 400; }
+    .library-eyebrow { display: none; }
+
+    /* chat home */
+    .chat-eyebrow { color: var(--text-muted); font-weight: 400; font-size: 13px; }
+    .chat-suggestion { border: 0; border-top: 1px solid var(--text-primary); background: transparent; padding: 12px 0; }
+    .chat-suggestion:hover { background: transparent; border-top-width: 3px; padding-top: 10px; }
+    .chat-suggestion strong { font-weight: 500; font-size: 14px; }
+    .chat-composer { border-color: var(--text-primary); }
+    .chat-message-bubble, body.dark .chat-message-bubble { background: var(--cream-dark); }
+    .chat-message.user .chat-message-bubble, body.dark .chat-message.user .chat-message-bubble { background: var(--panel); }
+    .chat-message.user .chat-message-text, body.chat-home .landing-page .chat-message.user .chat-message-text { color: var(--panel-ink); }
+    .chat-message-text, body.chat-home .landing-page .chat-message-text { font-size: 14px; line-height: 1.5; }
+
+    /* voice page: dusk blue, like the hero photograph */
+    body.voice-only-mode .voice-conversation-page {
+      --text-primary: #ffffff; --text-secondary: #dbe2ec; --text-muted: #b4c0d0;
+      --accent: #ffffff; --accent-light: #c9d3df; --cream-light: #1d2d45;
+      background: linear-gradient(180deg, #3f5f88, var(--dusk) 55%, #0f1826); color: #fff;
+    }
+    body.voice-only-mode .voice-conversation-mic { color: var(--dusk); box-shadow: none; }
+    body.voice-only-mode .voice-conversation-exit { color: #fff; }
+  </style>
 </head>
 <body>
 <script>
@@ -1892,10 +1990,10 @@ body.dark .mobile-paragraph-menu-divider {
       <div class="timer-wrapper">
         <svg class="timer-svg" id="timerSvg" viewBox="0 0 280 280" style="transform: rotate(-90deg);">
           <g id="timerSpinnerLayer">
-            <circle cx="140" cy="140" r="85" fill="none" stroke="#E8E3D8" stroke-width="28" />
-            <circle cx="140" cy="140" r="85" fill="none" stroke="#D0C8E8" stroke-width="28" 
+            <circle cx="140" cy="140" r="85" fill="none" stroke="var(--cream-dark)" stroke-width="6" />
+            <circle cx="140" cy="140" r="85" fill="none" stroke="var(--panel)" stroke-width="6"
                     stroke-dasharray="534.07" stroke-dashoffset="534.07" stroke-linecap="round" id="lightRing" />
-            <circle cx="140" cy="140" r="85" fill="none" stroke="#2A5F52" stroke-width="28" 
+            <circle cx="140" cy="140" r="85" fill="none" stroke="var(--accent)" stroke-width="6"
                     stroke-dasharray="534.07" stroke-dashoffset="534.07" stroke-linecap="round" id="darkRing" />
           </g>
           <text x="140" y="140" class="timer-text" id="timeDisplay">02:10</text>
@@ -2020,7 +2118,7 @@ body.dark .mobile-paragraph-menu-divider {
   <h2 class="modal-title">Advanced Search</h2>
   <div style="display:flex;gap:10px;margin-bottom:16px;">
     <input type="text" id="searchInput" placeholder="Search this page or document..." style="flex:1;padding:10px 14px;border:1px solid var(--spectrum-gray-300);border-radius:6px;font-family:inherit;font-size:14px;background:var(--spectrum-gray-50);color:var(--spectrum-gray-800);">
-    <button id="searchExecuteBtn" style="padding:10px 20px;background:var(--spectrum-blue-400);color:white;border:none;border-radius:6px;cursor:pointer;font-weight:500;">Search</button>
+    <button id="searchExecuteBtn" style="padding:10px 20px;background:var(--spectrum-blue-400);color:var(--cream-bg);border:none;border-radius:0;cursor:pointer;font-weight:500;">Search</button>
   </div>
   <div id="searchResults" style="color:var(--spectrum-gray-600);font-size:14px;">Results will appear here.</div>
 </div></div>
@@ -2412,8 +2510,8 @@ function openNoteComposerForText(textValue) {
 
   const modal = document.createElement('div');
   modal.className = 'note-modal';
-  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:8px;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid #ccc;width:300px;';
-  modal.innerHTML = '<div><label style="display:block;margin-bottom:10px;font-weight:500;">Add note for this text:</label><textarea id="noteInput" style="width:100%;height:80px;padding:8px;border:1px solid #ccc;border-radius:4px;font-family:inherit;font-size:14px;resize:vertical;" placeholder="Write your note here..."></textarea><div style="display:flex;gap:10px;margin-top:12px;"><button type="button" onclick="saveNote(this.closest(\'.note-modal\'))" style="flex:1;padding:8px;background:#6b7e5e;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:500;">Save</button><button type="button" onclick="this.closest(\'.note-modal\').remove()" style="flex:1;padding:8px;background:#ccc;border:none;border-radius:4px;cursor:pointer;">Cancel</button></div></div>';
+  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--cream-light);color:var(--text-primary);padding:24px;border-radius:0;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid var(--border-color);width:300px;';
+  modal.innerHTML = '<div><label style="display:block;margin-bottom:10px;font-weight:500;">Add note for this text:</label><textarea id="noteInput" style="width:100%;height:80px;padding:8px;border:1px solid var(--border-color);border-radius:0;font-family:inherit;font-size:14px;resize:vertical;" placeholder="Write your note here..."></textarea><div style="display:flex;gap:10px;margin-top:12px;"><button type="button" onclick="saveNote(this.closest(\'.note-modal\'))" style="flex:1;padding:8px;background:var(--accent);color:var(--cream-bg);border:none;border-radius:0;cursor:pointer;font-weight:500;">Save</button><button type="button" onclick="this.closest(\'.note-modal\').remove()" style="flex:1;padding:8px;background:var(--cream-dark);color:var(--text-primary);border:none;border-radius:0;cursor:pointer;">Cancel</button></div></div>';
   window.currentNoteText = textValue || selectedText || '';
   document.body.appendChild(modal);
   setTimeout(() => { const ta = document.getElementById('noteInput'); if (ta) ta.focus(); }, 100);
@@ -2428,8 +2526,8 @@ function openTranslateModalForText(textValue) {
   html += '</select>';
 
   const modal = document.createElement('div');
-  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:8px;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid #ccc;';
-  modal.innerHTML = html + '<div style="display:flex;gap:10px;"><button onclick="performTranslateWithSelect()" style="flex:1;padding:8px;background:#6b7e5e;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:500;">Translate</button><button onclick="this.parentElement.parentElement.remove()" style="flex:1;padding:8px;background:#ccc;border:none;border-radius:4px;cursor:pointer;">Cancel</button></div>';
+  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--cream-light);color:var(--text-primary);padding:24px;border-radius:0;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid var(--border-color);';
+  modal.innerHTML = html + '<div style="display:flex;gap:10px;"><button onclick="performTranslateWithSelect()" style="flex:1;padding:8px;background:var(--accent);color:var(--cream-bg);border:none;border-radius:0;cursor:pointer;font-weight:500;">Translate</button><button onclick="this.parentElement.parentElement.remove()" style="flex:1;padding:8px;background:var(--cream-dark);color:var(--text-primary);border:none;border-radius:0;cursor:pointer;">Cancel</button></div>';
   document.body.appendChild(modal);
   setTimeout(() => { const s = document.getElementById('translateLangSelect'); if (s) s.focus(); }, 100);
   pendingTranslationText = textValue || selectedText || '';
@@ -2596,13 +2694,13 @@ function executeAdvancedSearch() {
   }
 
   resultsEl.innerHTML = `
-    <div style="margin-bottom:12px; color:#374151; font-size:13px; font-weight:600;">
+    <div style="margin-bottom:12px; color:var(--text-secondary); font-size:13px; font-weight:600;">
       Found <strong>${matches.length}</strong> match${matches.length === 1 ? '' : 'es'} for <strong>"${escapeHtml(query)}"</strong>
     </div>
     <div style="display:flex; flex-direction:column; gap:10px;">
       ${matches.slice(0, 8).map((match, idx) => `
-        <button type="button" class="search-result-item" data-match-index="${idx}" style="text-align:left; background:#f8fafc; border:1px solid #e5e7eb; border-radius:10px; padding:12px 14px; cursor:pointer; color:#1f2937; width:100%;">
-          <div style="font-size:11px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; color:#4f46e5; margin-bottom:6px;">Result ${idx + 1}</div>
+        <button type="button" class="search-result-item" data-match-index="${idx}" style="text-align:left; background:var(--cream-light); color:var(--text-primary); border:0; border-bottom:1px solid var(--border-color); border-radius:0; padding:12px 14px; cursor:pointer; color:var(--text-primary); width:100%;">
+          <div style="font-size:11px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Result ${idx + 1}</div>
           <div style="font-size:13px; line-height:1.5;">${escapeHtml(match.snippet)}</div>
         </button>
       `).join('')}
@@ -3640,18 +3738,18 @@ function renderNotesList() {
   if (!notesList) return;
 
   if (!notes.length) {
-    notesList.innerHTML = '<div style="padding:16px; border:1px solid #e5e7eb; border-radius:12px; color:#6b7280; background:#f9fafb;">No saved notes yet. Select text and save a note to see it here.</div>';
+    notesList.innerHTML = '<div style="padding:16px; border-bottom:1px solid var(--border-color); color:var(--text-muted);">No saved notes yet. Select text and save a note to see it here.</div>';
     return;
   }
 
   notesList.innerHTML = notes.map((entry, idx) => `
-    <div style="border:1px solid #e5e7eb; border-radius:12px; background:#f9fafb; padding:12px 14px;">
+    <div style="border-bottom:1px solid var(--border-color); background:var(--cream-light); padding:12px 14px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-        <div style="font-size:11px; font-weight:700; letter-spacing:0.08em; text-transform:uppercase; color:#6b7280;">Note ${idx + 1}</div>
+        <div style="font-size:11px; font-weight:700; color:var(--text-muted);">Note ${idx + 1}</div>
         <button type="button" onclick="deleteNote(${idx})" style="padding:5px 10px; border:none; border-radius:8px; background:#fee2e2; color:#991b1b; font-weight:600; cursor:pointer;">Delete</button>
       </div>
-      <div style="font-size:13px; font-weight:600; color:#1f2937; margin-bottom:8px;">${escapeHtml(entry.text || 'Selected text')}</div>
-      <div style="font-size:14px; line-height:1.55; color:#374151; white-space:pre-wrap;">${escapeHtml(entry.note || '')}</div>
+      <div style="font-size:13px; font-weight:600; color:var(--text-primary); margin-bottom:8px;">${escapeHtml(entry.text || 'Selected text')}</div>
+      <div style="font-size:14px; line-height:1.55; color:var(--text-secondary); white-space:pre-wrap;">${escapeHtml(entry.note || '')}</div>
     </div>
   `).join('');
 }
@@ -4540,8 +4638,8 @@ $('noteBtn').addEventListener('click', () => {
   
   const modal = document.createElement('div');
   modal.className = 'note-modal';
-  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:8px;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid #ccc;width:300px;';
-  modal.innerHTML = '<div><label style="display:block;margin-bottom:10px;font-weight:500;">Add note for this text:</label><textarea id="noteInput" style="width:100%;height:80px;padding:8px;border:1px solid #ccc;border-radius:4px;font-family:inherit;font-size:14px;resize:vertical;" placeholder="Write your note here..."></textarea><div style="display:flex;gap:10px;margin-top:12px;"><button type="button" onclick="saveNote(this.closest(\'.note-modal\'))" style="flex:1;padding:8px;background:#6b7e5e;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:500;">Save</button><button type="button" onclick="this.closest(\'.note-modal\').remove()" style="flex:1;padding:8px;background:#ccc;border:none;border-radius:4px;cursor:pointer;">Cancel</button></div></div>';
+  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--cream-light);color:var(--text-primary);padding:24px;border-radius:0;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid var(--border-color);width:300px;';
+  modal.innerHTML = '<div><label style="display:block;margin-bottom:10px;font-weight:500;">Add note for this text:</label><textarea id="noteInput" style="width:100%;height:80px;padding:8px;border:1px solid var(--border-color);border-radius:0;font-family:inherit;font-size:14px;resize:vertical;" placeholder="Write your note here..."></textarea><div style="display:flex;gap:10px;margin-top:12px;"><button type="button" onclick="saveNote(this.closest(\'.note-modal\'))" style="flex:1;padding:8px;background:var(--accent);color:var(--cream-bg);border:none;border-radius:0;cursor:pointer;font-weight:500;">Save</button><button type="button" onclick="this.closest(\'.note-modal\').remove()" style="flex:1;padding:8px;background:var(--cream-dark);color:var(--text-primary);border:none;border-radius:0;cursor:pointer;">Cancel</button></div></div>';
   window.currentNoteText = t;
   document.body.appendChild(modal);
   setTimeout(() => { const ta = document.getElementById('noteInput'); if (ta) ta.focus(); }, 100);
@@ -4571,8 +4669,8 @@ $('translateBtn').addEventListener('click', () => {
   html += '</select>';
   
   const modal = document.createElement('div');
-  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:white;padding:20px;border-radius:8px;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid #ccc;';
-  modal.innerHTML = html + '<div style="display:flex;gap:10px;"><button onclick="performTranslateWithSelect()" style="flex:1;padding:8px;background:#6b7e5e;color:white;border:none;border-radius:4px;cursor:pointer;font-weight:500;">Translate</button><button onclick="this.parentElement.parentElement.remove()" style="flex:1;padding:8px;background:#ccc;border:none;border-radius:4px;cursor:pointer;">Cancel</button></div>';
+  modal.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--cream-light);color:var(--text-primary);padding:24px;border-radius:0;z-index:200;box-shadow:0 4px 20px rgba(0,0,0,0.15);border:1px solid var(--border-color);';
+  modal.innerHTML = html + '<div style="display:flex;gap:10px;"><button onclick="performTranslateWithSelect()" style="flex:1;padding:8px;background:var(--accent);color:var(--cream-bg);border:none;border-radius:0;cursor:pointer;font-weight:500;">Translate</button><button onclick="this.parentElement.parentElement.remove()" style="flex:1;padding:8px;background:var(--cream-dark);color:var(--text-primary);border:none;border-radius:0;cursor:pointer;">Cancel</button></div>';
   document.body.appendChild(modal);
   setTimeout(() => { const s = document.getElementById('translateLangSelect'); if (s) s.focus(); }, 100);
 });
