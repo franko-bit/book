@@ -17,6 +17,7 @@
   --border-color: #e2e2e0;
   --accent: #111111;
   --accent-light: #2f4a6b;
+  --teal-bg: #f1f1ef;
   
   --spectrum-gray-50: #ffffff;
   --spectrum-gray-75: #ffffff;
@@ -60,6 +61,7 @@ body.dark {
   --border-color: #30343a;
   --accent: #f2f2f0;
   --accent-light: #c9d3df;
+  --teal-bg: #24282e;
   
   --spectrum-gray-50: #121417;
   --spectrum-gray-75: #121417;
@@ -1883,6 +1885,56 @@ body.dark .mobile-paragraph-menu-divider {
     }
     body.voice-only-mode .voice-conversation-mic { color: var(--dusk); box-shadow: none; }
     body.voice-only-mode .voice-conversation-exit { color: #fff; }
+
+    /* Keep reader surfaces and controls on the practice page's shared system. */
+    .header-bar, body.dark .header-bar {
+      height: 64px;
+      min-height: 64px;
+      border-bottom: 1px solid var(--border-color);
+      background: var(--cream-light);
+    }
+    .text-content, body.dark .text-content { color: var(--text-primary); }
+    .reader-controls, body.dark .reader-controls {
+      transform: translateX(-50%);
+      border: 1px solid var(--border-color);
+      background: var(--cream-light);
+      box-shadow: none;
+    }
+    .reader-controls .control-btn,
+    body.dark .reader-controls .control-btn { color: var(--text-secondary); }
+    .reader-controls .control-btn:hover,
+    body.dark .reader-controls .control-btn:hover {
+      background: var(--cream-dark);
+      color: var(--text-primary);
+    }
+    .modal, body.dark .modal, .library-modal .modal, body.dark .library-modal .modal,
+    .timer-modal .modal, body.dark .timer-modal .modal,
+    .selection-toolbar, .highlight-menu, .mobile-paragraph-menu, .toast {
+      border-width: 1px;
+      border-color: var(--border-color);
+      box-shadow: none;
+    }
+    .selection-toolbar, body.dark .selection-toolbar,
+    .highlight-menu, body.dark .highlight-menu,
+    .mobile-paragraph-menu, body.dark .mobile-paragraph-menu {
+      background: var(--cream-light);
+      color: var(--text-primary);
+    }
+    .selection-toolbar button, body.dark .selection-toolbar button,
+    .highlight-menu-label, body.dark .highlight-menu-label,
+    .mobile-paragraph-menu-item, body.dark .mobile-paragraph-menu-item { color: var(--text-secondary); }
+    .selection-toolbar button:hover, body.dark .selection-toolbar button:hover,
+    .mobile-paragraph-menu-item:hover, body.dark .mobile-paragraph-menu-item:hover {
+      background: var(--cream-dark);
+      color: var(--text-primary);
+    }
+    .mobile-menu-drawer, body.dark .mobile-menu-drawer {
+      border-right: 1px solid var(--border-color);
+      background: var(--cream-light);
+    }
+    .mobile-menu-item, body.dark .mobile-menu-item { color: var(--text-primary); }
+    .mobile-menu-item:hover, body.dark .mobile-menu-item:hover { background: var(--cream-dark); }
+    .mobile-menu-divider, body.dark .mobile-menu-divider { background: var(--border-color); }
   </style>
 </head>
 <body>
