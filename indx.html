@@ -207,6 +207,8 @@ body.dark .main-content { background: var(--cream-bg); }
   flex-shrink: 0;
   flex-wrap: wrap;
 }
+.reader-brand { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.platform-logo { width: 35px; height: 35px; flex-shrink: 0; object-fit: cover; }
 body.dark .header-bar {
   background: var(--cream-light);
   border-bottom: 1px solid var(--border-color);
@@ -1827,7 +1829,10 @@ body.dark .mobile-paragraph-menu-divider {
   <!-- ===== MAIN CONTENT ===== -->
   <div class="main-content">
     <div class="header-bar">
+    <div class="reader-brand">
+      <img class="platform-logo" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt="YourBook">
       <span class="book-title" id="bookTitleDisplay">Upload a PDF to begin</span>
+    </div>
       <div class="reading-stats">
         <span id="pageCount">0 / 0</span>
       </div>

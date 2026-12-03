@@ -757,7 +757,7 @@ function renderHome() {
   const isDark = profile.theme === 'dark';
   app.innerHTML = `
     <header class="app-header">
-      <a class="brand" href="/" aria-label="YourBook home"><span class="brand-mark">Y</span><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
+      <a class="brand" href="/" aria-label="YourBook home"><img class="brand-mark" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt=""><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
       <button class="settings-icon" type="button" id="themeToggle" aria-label="Dark mode" aria-pressed="${isDark}" title="${isDark ? 'Switch to light mode' : 'Switch to dark mode'}">${isDark ? '☀' : '☾'}</button>
     </header>
     <div class="dashboard">
@@ -2120,7 +2120,7 @@ async function reviewPublicExercise(exercise, transcript) {
 function renderLibrary() {
   app.innerHTML = `
     <header class="app-header">
-      <a class="brand" href="/" aria-label="YourBook home"><span class="brand-mark">Y</span><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
+      <a class="brand" href="/" aria-label="YourBook home"><img class="brand-mark" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt=""><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
       <button class="btn alt" type="button" id="backHome">← Practice</button>
     </header>
     <div class="library-topline"><span class="tag">YOUR READING SHELF</span><span id="bookCount" class="library-summary">Loading your library…</span></div>
