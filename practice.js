@@ -130,6 +130,30 @@ const app = document.getElementById('app');
 const nav = document.getElementById('nav');
 const speechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
+function syncThemeFromStorage() {
+  const saved = readStorage(PROFILE_KEY, {});
+  const hasSavedTheme = saved && typeof saved === 'object' && !Array.isArray(saved)
+    && saved.themePreferenceSet === true;
+  profile.themePreferenceSet = Boolean(hasSavedTheme);
+  profile.theme = hasSavedTheme && saved.theme === 'light' ? 'light' : DEFAULT_PROFILE.theme;
+  document.documentElement.dataset.theme = profile.theme;
+
+  const isDark = profile.theme === 'dark';
+  const themeToggle = document.getElementById('themeToggle');
+  if (themeToggle) {
+    themeToggle.textContent = isDark ? '☀' : '☾';
+    themeToggle.setAttribute('aria-pressed', String(isDark));
+    themeToggle.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  }
+  app.querySelectorAll('[data-theme-option]').forEach(button => {
+    button.classList.toggle('on', button.dataset.themeOption === profile.theme);
+  });
+}
+
+window.addEventListener('storage', event => {
+  if (event.key === PROFILE_KEY || event.key === null) syncThemeFromStorage();
+});
+
 function persistProfile() {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
   catch (error) { console.error('Practice preferences could not be saved:', error); }
@@ -757,7 +781,7 @@ function renderHome() {
   const isDark = profile.theme === 'dark';
   app.innerHTML = `
     <header class="app-header">
-      <a class="brand" href="/" aria-label="YourBook home"><img class="brand-mark" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt=""><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
+      <a class="brand" href="/practice.html" aria-label="YourBook home"><img class="brand-mark" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt=""><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
       <button class="settings-icon" type="button" id="themeToggle" aria-label="Dark mode" aria-pressed="${isDark}" title="${isDark ? 'Switch to light mode' : 'Switch to dark mode'}">${isDark ? '☀' : '☾'}</button>
     </header>
     <div class="dashboard">
@@ -801,7 +825,7 @@ function renderHome() {
   }));
   document.getElementById('openLibrary').addEventListener('click', () => navigate({ name: 'library' }, 'library'));
   document.getElementById('themeToggle').addEventListener('click', () => {
-    profile.theme = isDark ? 'light' : 'dark';
+    profile.theme = profile.theme === 'dark' ? 'light' : 'dark';
     profile.themePreferenceSet = true;
     persistProfile();
     document.documentElement.dataset.theme = profile.theme;
@@ -2120,7 +2144,7 @@ async function reviewPublicExercise(exercise, transcript) {
 function renderLibrary() {
   app.innerHTML = `
     <header class="app-header">
-      <a class="brand" href="/" aria-label="YourBook home"><img class="brand-mark" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt=""><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
+      <a class="brand" href="/practice.html" aria-label="YourBook home"><img class="brand-mark" src="https://res.cloudinary.com/franklinrw/image/upload/v1796294388/logo_hbhup3.jpg" alt=""><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
       <button class="btn alt" type="button" id="backHome">← Practice</button>
     </header>
     <div class="library-topline"><span class="tag">YOUR READING SHELF</span><span id="bookCount" class="library-summary">Loading your library…</span></div>

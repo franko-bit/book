@@ -2011,19 +2011,23 @@ function stopVoiceConversation(message = 'Voice conversation ended.') {
   }
   cancelVoiceConversationSpeech(voice);
   voiceConversation = null;
-  chatVoiceConversationButton.textContent = 'Start voice conversation';
-  chatVoiceConversationButton.setAttribute('aria-pressed', 'false');
-  chatVoiceButton.classList.remove('listening');
-  chatVoiceButton.setAttribute('aria-label', 'Record a voice message');
-  chatVoiceButton.title = 'Speak a message';
-  chatVoiceButton.disabled = Boolean(activeRoleplay);
-  chatSendButton.disabled = Boolean(activeRoleplay);
-  chatImageButton.disabled = Boolean(activeRoleplay);
-  chatInput.disabled = Boolean(activeRoleplay);
-  voiceConversationMic.setAttribute('aria-label', 'Start voice conversation');
-  voiceConversationMic.title = 'Start voice conversation';
+  if (chatVoiceConversationButton) {
+    chatVoiceConversationButton.textContent = 'Start voice conversation';
+    chatVoiceConversationButton.setAttribute('aria-pressed', 'false');
+  }
+  if (chatVoiceButton) {
+    chatVoiceButton.classList.remove('listening');
+    chatVoiceButton.setAttribute('aria-label', 'Record a voice message');
+    chatVoiceButton.title = 'Speak a message';
+    chatVoiceButton.disabled = Boolean(activeRoleplay);
+  }
+  if (chatSendButton) chatSendButton.disabled = Boolean(activeRoleplay);
+  if (chatImageButton) chatImageButton.disabled = Boolean(activeRoleplay);
+  if (chatInput) chatInput.disabled = Boolean(activeRoleplay);
+  voiceConversationMic?.setAttribute('aria-label', 'Start voice conversation');
+  if (voiceConversationMic) voiceConversationMic.title = 'Start voice conversation';
   setVoiceCaption('', 'user');
-  setVoiceConversationStatus(message, voiceConversationPage.dataset.state === 'error' ? 'error' : 'ready');
+  setVoiceConversationStatus(message, voiceConversationPage?.dataset.state === 'error' ? 'error' : 'ready');
 }
 
 function toggleVoiceConversation() {
@@ -2119,15 +2123,7 @@ function enterVoiceConversationPage() {
 
 function leaveVoiceConversation() {
   stopVoiceConversation();
-  document.body.classList.remove('voice-only-mode');
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('voiceConversation');
-    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
-  } catch (error) {
-    console.warn('Could not clean the voice conversation URL:', error);
-  }
-  chatInput.focus();
+  window.top.location.assign('/practice.html');
 }
 
 function handleVoiceConversationMicClick() {

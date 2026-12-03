@@ -1822,6 +1822,7 @@ body.dark .mobile-paragraph-menu-divider {
     .page-number { color: var(--text-muted); font-size: 12px; }
 
     /* chrome */
+    .sidebar-left { display: none !important; }
     .sidebar-left, .sidebar-right { background: var(--cream-bg); }
     .icon-btn, body.dark .icon-btn { border-color: transparent; border-radius: 6px; background: transparent; }
     .icon-btn:hover, body.dark .icon-btn:hover { border-color: transparent; background: var(--cream-dark); }
@@ -1886,6 +1887,23 @@ body.dark .mobile-paragraph-menu-divider {
 </head>
 <body>
 <script>
+  (() => {
+    const profileKey = 'eloquencePracticeProfile';
+    const applyPracticeTheme = () => {
+      let theme = 'dark';
+      try {
+        const savedProfile = JSON.parse(localStorage.getItem(profileKey) || '{}');
+        if (savedProfile.themePreferenceSet === true && savedProfile.theme === 'light') theme = 'light';
+      } catch (error) {
+        console.error('YourBook theme preference could not be loaded:', error);
+      }
+      document.body.classList.toggle('dark', theme === 'dark');
+    };
+    applyPracticeTheme();
+    window.addEventListener('storage', event => {
+      if (event.key === profileKey || event.key === null) applyPracticeTheme();
+    });
+  })();
   if (new URLSearchParams(window.location.search).get('embeddedReader') === '1') {
     document.body.classList.add('embedded-reader');
   }
@@ -1900,9 +1918,9 @@ body.dark .mobile-paragraph-menu-divider {
 <div class="container">
   <!-- ===== LEFT SIDEBAR ===== -->
   <div class="sidebar-left">
-    <button class="icon-btn" id="homeBtn" title="Chat home" aria-label="Chat home">
+    <button class="icon-btn" id="homeBtn" title="Practice" aria-label="Practice">
       <svg viewBox="0 0 24 24"><path d="M12 3C6.93 3 3 6.58 3 11c0 2.02.82 3.86 2.17 5.25L4 21l5.28-2.17c.86.25 1.77.37 2.72.37 5.07 0 9-3.58 9-8s-3.93-8.2-9-8.2zm-4 9h8v1.5H8zm0-3h8v1.5H8z"/></svg>
-      <span>Chat home</span>
+      <span>Practice</span>
     </button>
     <button class="icon-btn" id="libraryBtn" title="Library" aria-label="Library">
       <svg viewBox="0 0 24 24"><path d="M4 6h5v5H4V6zm7 0h5v5h-5V6zm7 0h5v5h-5V6zM4 13h5v5H4v-5zm7 0h5v5h-5v-5zm7 0h5v5h-5v-5z"/></svg>
@@ -1935,7 +1953,7 @@ body.dark .mobile-paragraph-menu-divider {
         <span id="pageCount">0 / 0</span>
       </div>
       <div class="header-actions">
-        <a href="/" class="icon-btn" title="Communication practice" aria-label="Communication practice" style="text-decoration:none;font-size:12px">Practice</a>
+        <a href="/practice.html" target="_top" class="icon-btn" title="Communication practice" aria-label="Communication practice" style="text-decoration:none;font-size:12px">Practice</a>
         <button class="icon-btn" id="darkModeToggle" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
           <svg viewBox="0 0 24 24"><path d="M12 2a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm0-16a9 9 0 0 1 8.49 6h-2.16A7 7 0 1 0 12 19v2a9 9 0 0 1 0-18zm9 8h-1a1 1 0 1 1 0-2h1a1 1 0 1 1 0 2zM4 12H3a1 1 0 1 1 0-2h1a1 1 0 1 1 0 2zm14.36 6.36a1 1 0 0 1-1.41 0l-.71-.71a1 1 0 1 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41zM6.34 7.76l-.71-.71a1 1 0 1 1 1.41-1.41l.71.71a1 1 0 1 1-1.41 1.41zm11.31-2.12a1 1 0 0 1 0 1.41l-.71.71a1 1 0 1 1-1.41-1.41l.71-.71a1 1 0 0 1 1.41 0zM6.34 16.24a1 1 0 0 1 0 1.41l-.71.71a1 1 0 1 1-1.41-1.41l.71-.71a1 1 0 0 1 1.41 0z"/></svg>
         </button>
@@ -2163,23 +2181,6 @@ body.dark .mobile-paragraph-menu-divider {
   </button>
 </div>
 <div class="mobile-menu-drawer-overlay" id="mobileMenuOverlay" onclick="closeMobileMenu()"></div>
-
-<!-- ===== MOBILE BOTTOM NAVIGATION BAR ===== -->
-<div class="mobile-bottom-nav" id="mobileBottomNav">
-  <a class="mobile-nav-button" href="/" title="Learn" aria-label="Learn">
-    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8h5z"/></svg>
-    <span>Learn</span>
-  </a>
-  <button class="mobile-nav-button" id="mobileBottomLibraryBtn" onclick="document.getElementById('libraryBtn').click();" title="Library">
-    <svg viewBox="0 0 24 24"><path d="M4 6h5v5H4V6zm7 0h5v5h-5V6zm7 0h5v5h-5V6zM4 13h5v5H4v-5zm7 0h5v5h-5v-5zm7 0h5v5h-5v-5z"/></svg>
-    <span>Library</span>
-    <span class="mobile-library-badge" id="mobileLibraryBadge">0</span>
-  </button>
-  <button class="mobile-nav-button" id="mobileBottomProgressBtn" onclick="document.getElementById('speakingProgressBtn').click();" title="Progress" aria-label="Progress">
-    <svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path></svg>
-    <span>Progress</span>
-  </button>
-</div>
 
 <!-- ===== MOBILE PARAGRAPH CONTEXT MENU ===== -->
 <div class="mobile-paragraph-menu" id="mobileParagraphMenu">
@@ -3775,7 +3776,22 @@ function closeNotesModal() {
 
 // ===== DARK MODE =====
 $('darkModeToggle').addEventListener('click', () => {
-  document.body.classList.toggle('dark');
+  const theme = document.body.classList.contains('dark') ? 'light' : 'dark';
+  document.body.classList.toggle('dark', theme === 'dark');
+  try {
+    const storedProfile = JSON.parse(localStorage.getItem('eloquencePracticeProfile') || '{}');
+    if (!storedProfile || typeof storedProfile !== 'object' || Array.isArray(storedProfile)) {
+      throw new Error('Saved practice preferences are invalid.');
+    }
+    localStorage.setItem('eloquencePracticeProfile', JSON.stringify({
+      ...storedProfile,
+      theme,
+      themePreferenceSet: true
+    }));
+  } catch (error) {
+    console.error('YourBook theme preference could not be saved:', error);
+    showToast('Theme changed for this page, but the preference could not be saved.', 'error', 5000);
+  }
 });
 
 // ===== NAV BUTTONS =====
@@ -3783,11 +3799,7 @@ $('chapterBtn').addEventListener('click', openChapterModal);
 
 // ===== SIDEBAR BUTTONS =====
 $('homeBtn').addEventListener('click', () => {
-  if (window.showChatHome) {
-    window.showChatHome();
-    return;
-  }
-  goToChapter(1);
+  window.top.location.assign('/practice.html');
 });
 
 $('libraryBtn').addEventListener('click', openLibraryModal);
