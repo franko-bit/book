@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Speak & Learn · AI Companion</title>
+  <title>YourBook · AI Companion</title>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     /* ===== EDITORIAL DESIGN SYSTEM TOKENS ===== */
@@ -240,6 +240,31 @@ body.dark .reading-stats { color: var(--text-secondary); }
   justify-content: flex-start;
 }
 .reader-area > * { max-width: 680px; margin-left: auto; margin-right: auto; }
+.book-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  max-width: none;
+  margin: 0;
+  background: var(--cream-bg);
+  color: var(--text-primary);
+  font: 600 14px 'Inter', sans-serif;
+}
+.book-loading-overlay[hidden] { display: none; }
+.book-loading-spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--border-color);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: book-loading-spin .8s linear infinite;
+}
+@keyframes book-loading-spin { to { transform: rotate(360deg); } }
 
 /* ===== LANDING PAGE ===== */
 .landing-page {
@@ -1817,6 +1842,10 @@ body.dark .mobile-paragraph-menu-divider {
 
     <div class="reader-container">
       <div class="reader-area" id="readerArea">
+        <div class="book-loading-overlay" id="bookLoadingOverlay" role="status" aria-live="polite" hidden>
+          <span class="book-loading-spinner" aria-hidden="true"></span>
+          <span id="bookLoadingLabel">Loading book…</span>
+        </div>
         <!-- ===== READER MODE ===== -->
         <div class="reader-mode" id="readerMode">
           <div class="book-summary" id="bookSummary" hidden></div>
@@ -2195,6 +2224,18 @@ const bookTitleDisplay = $('bookTitleDisplay');
 const landingPage = $('landingPage');
 const readerMode = $('readerMode');
 const readerControls = $('readerControls');
+const bookLoadingOverlay = $('bookLoadingOverlay');
+const bookLoadingLabel = $('bookLoadingLabel');
+let activeBookLoads = 0;
+
+function setBookLoading(isLoading, title = '') {
+  activeBookLoads = Math.max(0, activeBookLoads + (isLoading ? 1 : -1));
+  if (!bookLoadingOverlay) return;
+  bookLoadingOverlay.hidden = activeBookLoads === 0;
+  if (activeBookLoads) {
+    bookLoadingLabel.textContent = title ? `Loading ${title}…` : 'Loading book…';
+  }
+}
 
 function updateNarrationControls() {
   const controls = [$('aiReadPageBtn'), $('mobileReadBtn')].filter(Boolean);
@@ -2924,6 +2965,7 @@ async function loadPdfDocument(file) {
     return;
   }
 
+  setBookLoading(true, file.name);
   try {
     showToast('Loading PDF...', 'info');
     const arrayBuffer = await file.arrayBuffer();
@@ -2971,6 +3013,8 @@ async function loadPdfDocument(file) {
   } catch (err) {
     console.error('PDF load error:', err);
     showToast('Failed to load PDF', 'error');
+  } finally {
+    setBookLoading(false);
   }
 }
 
@@ -3431,6 +3475,7 @@ async function loadLibraryBook(book) {
 }
 
 async function loadStandardEbook(book) {
+  setBookLoading(true, book.title);
   try {
     showToast(`Loading ${book.title}...`, 'info');
     const response = await fetchBookFile(book.url);
@@ -3489,10 +3534,13 @@ async function loadStandardEbook(book) {
   } catch (error) {
     console.error('Standard Ebooks load error:', error);
     showToast(`Failed to load book: ${error.message}`, 'error');
+  } finally {
+    setBookLoading(false);
   }
 }
 
 async function loadLocalBook(book) {
+  setBookLoading(true, book.title);
   try {
     showToast(`Loading ${book.title}...`, 'info');
 
@@ -3555,6 +3603,8 @@ async function loadLocalBook(book) {
     if (!String(err.message).includes('Local file returned') && !String(err.message).includes('PDF parsing failed')) {
       showToast(`Failed to load book: ${err.message}`, 'error');
     }
+  } finally {
+    setBookLoading(false);
   }
 }
 

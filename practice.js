@@ -1,7 +1,7 @@
 'use strict';
 
 /* ============================================================================
- * ELOQUENCE — COMMUNICATION STUDIO
+ *  YOURBOOK — COMMUNICATION STUDIO
  * Advanced single-file rewrite
  * ----------------------------------------------------------------------------
  * Sections:
@@ -757,7 +757,7 @@ function renderHome() {
   const isDark = profile.theme === 'dark';
   app.innerHTML = `
     <header class="app-header">
-      <a class="brand" href="/" aria-label="Eloquence home"><span class="brand-mark">E</span><span>Eloquence<small>COMMUNICATION STUDIO</small></span></a>
+      <a class="brand" href="/" aria-label="YourBook home"><span class="brand-mark">Y</span><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
       <button class="settings-icon" type="button" id="themeToggle" aria-label="Dark mode" aria-pressed="${isDark}" title="${isDark ? 'Switch to light mode' : 'Switch to dark mode'}">${isDark ? '☀' : '☾'}</button>
     </header>
     <div class="dashboard">
@@ -1438,7 +1438,7 @@ function exerciseRecordingMarkup(exercise) {
   const ext = isAudio
     ? audioFileExtension(exercise.recordingBlob.type)
     : exercise.recordingBlob.type.toLowerCase().includes('mp4') ? 'mp4' : 'webm';
-  const filename = `eloquence-${exercise.skill.id}-${new Date(exercise.startedAt).toISOString().replace(/[:.]/g, '-')}.${ext}`;
+  const filename = `yourbook-${exercise.skill.id}-${new Date(exercise.startedAt).toISOString().replace(/[:.]/g, '-')}.${ext}`;
   const player = isAudio
     ? `<audio controls style="width:100%;margin-top:12px" src="${exercise.recordingUrl}"></audio>`
     : `<video controls playsinline style="width:100%;margin-top:12px" src="${exercise.recordingUrl}"></video>`;
@@ -1902,7 +1902,7 @@ async function renderStoryComparison(exercise, transcript) {
   if (!container) return;
   const hasOriginalAudio = Boolean(exercise.recordingUrl && exercise.recordingBlob?.type.toLowerCase().startsWith('audio/'));
   const originalExtension = hasOriginalAudio ? audioFileExtension(exercise.recordingBlob.type) : 'webm';
-  const originalFilename = `eloquence-story-original-${new Date(exercise.startedAt).toISOString().replace(/[:.]/g, '-')}.${originalExtension}`;
+  const originalFilename = `yourbook-story-original-${new Date(exercise.startedAt).toISOString().replace(/[:.]/g, '-')}.${originalExtension}`;
   let originalAudioBlock;
   if (hasOriginalAudio) {
     originalAudioBlock = `    <audio controls preload="metadata" aria-label="Original story recording" src="${exercise.recordingUrl}"></audio><p class="camera-caption">Play this recording, then play the improved narration to compare.</p><p class="row"><a class="btn alt story-download" href="${exercise.recordingUrl}" download="${escapeHtml(originalFilename)}">Download original audio</a></p>`;
@@ -1986,7 +1986,7 @@ async function renderStoryComparison(exercise, transcript) {
     if (controller.signal.aborted || !document.getElementById('correctedStoryAudio')) return;
     exercise.correctedAudioUrl = URL.createObjectURL(audioBlob);
     const extension = audioFileExtension(audioBlob.type);
-    audioContainer.innerHTML = `<audio controls preload="metadata" aria-label="Improved story narration" src="${exercise.correctedAudioUrl}"></audio><p class="row"><a class="btn alt story-download" href="${exercise.correctedAudioUrl}" download="eloquence-story-improved.${extension}">Download improved audio</a></p>`;
+    audioContainer.innerHTML = `<audio controls preload="metadata" aria-label="Improved story narration" src="${exercise.correctedAudioUrl}"></audio><p class="row"><a class="btn alt story-download" href="${exercise.correctedAudioUrl}" download="yourbook-story-improved.${extension}">Download improved audio</a></p>`;
     await renderStoryAudioComparison(exercise, audioBlob, transcript, correctedStory);
   } catch (error) {
     if (controller.signal.aborted && !document.getElementById('storyComparison')) return;
@@ -2120,7 +2120,7 @@ async function reviewPublicExercise(exercise, transcript) {
 function renderLibrary() {
   app.innerHTML = `
     <header class="app-header">
-      <a class="brand" href="/" aria-label="Eloquence home"><span class="brand-mark">E</span><span>Eloquence<small>COMMUNICATION STUDIO</small></span></a>
+      <a class="brand" href="/" aria-label="YourBook home"><span class="brand-mark">Y</span><span>YourBook<small>COMMUNICATION STUDIO</small></span></a>
       <button class="btn alt" type="button" id="backHome">← Practice</button>
     </header>
     <div class="library-topline"><span class="tag">YOUR READING SHELF</span><span id="bookCount" class="library-summary">Loading your library…</span></div>
