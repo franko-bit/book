@@ -35,7 +35,7 @@ python download_piper_voice.py --voice lessac --quality high
 uvicorn local_inference.app:app --host 127.0.0.1 --port 8000
 ```
 
-In another terminal, set `TTS_PROVIDER=piper` in `.env` and run `npm start`. The default Piper model is `local_inference/voices/reader01/en_US-lessac-high.onnx`. `render.yaml` configures the Node app and private Piper service for Render.
+In another terminal, set `TTS_PROVIDER=piper` in `.env` and run `npm start`. The default Piper model is `local_inference/voices/reader01/en_US-lessac-high.onnx`. The Render blueprint defaults to ElevenLabs; add `ELEVENLABS_API` and `ELEVENLABS_VOICE_ID` as Render environment secrets. The private Piper service remains configured as a fallback.
 
 ## Project structure
 

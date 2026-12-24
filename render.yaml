@@ -16,11 +16,11 @@ services:
       - key: CLOUDINARY_API_SECRET
         sync: false
       - key: ELEVENLABS_API
-        value: paused
+        sync: false
       - key: ELEVENLABS_VOICE_ID
         sync: false
       - key: TTS_PROVIDER
-        value: piper
+        value: elevenlabs
       - key: PIPER_HOSTPORT
         fromService:
           type: web
