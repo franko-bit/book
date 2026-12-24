@@ -2,6 +2,8 @@
 
 const PROFILE_KEY = 'eloquencePracticeProfile';
 const BOOK_FINDER_NAME_KEY = 'yourbookBookFinderName';
+const READER_NAME_KEY = 'readerName';
+const AMANI_HISTORY_KEY = 'yourbookAmaniConversation';
 function readStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -12,7 +14,30 @@ function readStorage(key, fallback) {
   }
 }
 
-const savedBookFinderName = normalizeBookFinderName(readStorage(BOOK_FINDER_NAME_KEY, ''));
+function readSavedBookFinderName() {
+  const savedName = normalizeBookFinderName(readStorage(BOOK_FINDER_NAME_KEY, ''));
+  if (savedName) return savedName;
+  try {
+    return normalizeBookFinderName(localStorage.getItem(READER_NAME_KEY) || '');
+  } catch (error) {
+    console.warn('Could not read the saved reader name:', error);
+    return '';
+  }
+}
+
+function readAmaniConversationHistory() {
+  const history = readStorage(AMANI_HISTORY_KEY, []);
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter(message => ['user', 'assistant'].includes(message?.role)
+      && typeof message.content === 'string'
+      && message.content.trim())
+    .map(message => ({ role: message.role, content: message.content.trim().slice(0, 4000) }))
+    .slice(-10);
+}
+
+const savedBookFinderName = readSavedBookFinderName();
+const savedAmaniConversation = readAmaniConversationHistory();
 const savedProfile = readStorage(PROFILE_KEY, {});
 const profile = {
   theme: savedProfile?.themePreferenceSet === true && savedProfile.theme === 'light' ? 'light' : 'dark',
@@ -49,7 +74,8 @@ const bookFinder = {
   name: savedBookFinderName, nameRequested: !savedBookFinderName,
   recognition: null, restartTimer: null, requestController: null, ttsController: null,
   error: '', audio: null, audioUrl: '', audioPurpose: '', pendingSpeechText: '',
-  pendingSpeechPurpose: '', finishPlayback: null, browserUtterance: null, history: []
+  pendingSpeechPurpose: '', playbackBlocked: false, finishPlayback: null,
+  browserUtterance: null, history: savedAmaniConversation
 };
 let bookFinderWavePhase = 0;
 let bookFinderWaveVolume = 0;
@@ -627,10 +653,19 @@ function saveBookFinderName(value) {
   bookFinder.nameRequested = false;
   try {
     localStorage.setItem(BOOK_FINDER_NAME_KEY, JSON.stringify(name));
+    localStorage.setItem(READER_NAME_KEY, name);
     return true;
   } catch (error) {
     console.error('YourBook could not save the reader name on this device:', error);
     return false;
+  }
+}
+
+function saveAmaniConversationHistory() {
+  try {
+    localStorage.setItem(AMANI_HISTORY_KEY, JSON.stringify(bookFinder.history.slice(-10)));
+  } catch (error) {
+    console.error('YourBook could not save the recent conversation on this device:', error);
   }
 }
 
@@ -660,6 +695,9 @@ function getBookFinderGreeting() {
 async function startBookFinderConversation() {
   const launcher = document.getElementById('bookFinderLauncher');
   if (!launcher || bookFinder.active) return;
+  bookFinder.name = readSavedBookFinderName() || bookFinder.name;
+  bookFinder.history = readAmaniConversationHistory();
+  bookFinder.nameRequested = !bookFinder.name;
   bookFinder.error = '';
   bookFinder.active = true;
   bookFinder.pausedForNavigation = false;
@@ -673,6 +711,8 @@ async function startBookFinderConversation() {
       bookFinder.audioPurpose = '';
       bookFinder.pendingSpeechText = '';
       bookFinder.pendingSpeechPurpose = '';
+      startBookFinderListening();
+    } else if (!played && bookFinder.playbackBlocked) {
       startBookFinderListening();
     } else if (!played) {
       bookFinder.active = false;
@@ -689,11 +729,20 @@ async function startBookFinderConversation() {
     if (played && bookFinder.active) {
       if (bookFinder.pendingSpeechPurpose === 'greeting') bookFinder.greetingSpoken = true;
       startBookFinderListening();
+    } else if (bookFinder.active && bookFinder.playbackBlocked) {
+      startBookFinderListening();
     } else if (bookFinder.active) {
       bookFinder.active = false;
       updateBookFinderOrbState();
     }
     return;
+  }
+
+  if (!bookFinder.greeted) {
+    if (bookFinder.history.some(message => message.role === 'user')) {
+      bookFinder.greeted = true;
+      if (bookFinder.name) bookFinder.nameRequested = false;
+    }
   }
 
   if (!bookFinder.greeted) {
@@ -708,14 +757,16 @@ async function startBookFinderConversation() {
       return;
     }
     bookFinder.greeted = true;
-    if (!bookFinder.name && getBookFinderVoiceLanguage() === 'auto') {
-      bookFinder.nameRequested = true;
-    }
+    if (!bookFinder.name) bookFinder.nameRequested = true;
     bookFinder.history.push({ role: 'assistant', content: greeting });
+    saveAmaniConversationHistory();
     const played = await speakBookFinderReply(greeting, 'greeting');
     if (!played) {
-      bookFinder.active = false;
-      updateBookFinderOrbState();
+      if (bookFinder.playbackBlocked) startBookFinderListening();
+      else {
+        bookFinder.active = false;
+        updateBookFinderOrbState();
+      }
       return;
     }
     bookFinder.greetingSpoken = true;
@@ -820,6 +871,7 @@ async function speakBookFinderReply(text, purpose = 'reply') {
       }
     } catch (browserError) {
       if (browserError.name === 'AbortError') return false;
+      bookFinder.playbackBlocked = browserError.name === 'NotAllowedError';
       browserFallbackError = browserError.message;
       console.error('Browser speech fallback failed:', browserError);
     }
@@ -861,6 +913,7 @@ async function speakBookFinderReply(text, purpose = 'reply') {
     bookFinder.audioPurpose = purpose;
     const played = await playBookFinderAudio();
     if (!played && !controller.signal.aborted) {
+      if (bookFinder.playbackBlocked) return false;
       const playbackError = new Error(bookFinder.error || 'AI companion audio could not play.');
       console.warn('AI companion audio could not play; trying browser speech:', playbackError);
       releaseBookFinderAudio();
@@ -897,7 +950,9 @@ function playBookFinderAudio() {
       bookFinder.speaking = false;
       updateBookFinderOrbState();
       if (!played) {
-        bookFinder.error = 'Audio could not play. Click the orb to retry';
+        bookFinder.error = bookFinder.playbackBlocked
+          ? 'Audio is ready. Click the orb to play it'
+          : 'Audio could not play. Click the orb to retry';
       }
       if (played) releaseBookFinderAudio();
       resolve(played);
@@ -906,8 +961,10 @@ function playBookFinderAudio() {
     audio.onended = () => finish(true);
     audio.onerror = () => finish(false);
     audio.currentTime = 0;
+    bookFinder.playbackBlocked = false;
     audio.play().catch(error => {
-      console.warn('AI companion audio could not play automatically; click the orb to retry:', error);
+      bookFinder.playbackBlocked = error.name === 'NotAllowedError';
+      console.warn('AI companion audio playback failed:', error);
       finish(false);
     });
   });
@@ -954,6 +1011,7 @@ function startBookFinderListening() {
       bookFinder.listening = false;
       updateBookFinderOrbState();
       if (transcript && bookFinder.active) void submitBookFinderTurn(transcript);
+      else if (bookFinder.active && bookFinder.playbackBlocked) startBookFinderListening();
       else if (bookFinder.active) {
         bookFinder.restartTimer = setTimeout(startBookFinderListening, 350);
       }
@@ -974,6 +1032,13 @@ function startBookFinderListening() {
 async function submitBookFinderTurn(transcript) {
   const text = String(transcript || '').trim();
   if (!text || !bookFinder.active || bookFinder.busy) return;
+  if (bookFinder.playbackBlocked) {
+    bookFinder.playbackBlocked = false;
+    releaseBookFinderAudio();
+    bookFinder.pendingSpeechText = '';
+    bookFinder.pendingSpeechPurpose = '';
+    bookFinder.error = '';
+  }
   const language = globalThis.BookAiRules?.openBookAssistant?.parseVoiceLanguage?.(text);
   if (language) {
     if (getBookFinderVoiceLanguage() === language.code) {
@@ -1000,10 +1065,12 @@ async function submitBookFinderTurn(transcript) {
         { role: 'assistant', content: reply }
       );
       bookFinder.history = bookFinder.history.slice(-10);
+      saveAmaniConversationHistory();
       bookFinder.busy = false;
       updateBookFinderOrbState();
       const played = await speakBookFinderReply(reply);
       if (played && bookFinder.active) startBookFinderListening();
+      else if (bookFinder.active && bookFinder.playbackBlocked) startBookFinderListening();
       else if (bookFinder.active) {
         bookFinder.active = false;
         updateBookFinderOrbState();
@@ -1025,6 +1092,7 @@ async function submitBookFinderTurn(transcript) {
   updateBookFinderOrbState();
   bookFinder.history.push({ role: 'user', content: text });
   bookFinder.history = bookFinder.history.slice(-10);
+  saveAmaniConversationHistory();
   const controller = new AbortController();
   bookFinder.requestController = controller;
   const rules = globalThis.BookAiRules.landingBookFinder;
@@ -1049,10 +1117,12 @@ async function submitBookFinderTurn(transcript) {
     if (!bookFinder.active) return;
     bookFinder.history.push({ role: 'assistant', content: reply });
     bookFinder.history = bookFinder.history.slice(-10);
+    saveAmaniConversationHistory();
     bookFinder.busy = false;
     updateBookFinderOrbState();
     const played = await speakBookFinderReply(reply);
     if (played && bookFinder.active) startBookFinderListening();
+    else if (bookFinder.active && bookFinder.playbackBlocked) startBookFinderListening();
     else if (bookFinder.active) {
       bookFinder.active = false;
       updateBookFinderOrbState();
@@ -1062,6 +1132,7 @@ async function submitBookFinderTurn(transcript) {
       console.error('AI companion conversation failed:', error);
       bookFinder.error = `AI response failed (${error.message}). Click to try again`;
       bookFinder.history.pop();
+      saveAmaniConversationHistory();
       bookFinder.active = false;
     }
   } finally {
@@ -1077,7 +1148,9 @@ function updateBookFinderOrbState() {
   launcher.classList.toggle('speaking', bookFinder.speaking);
   launcher.classList.toggle('listening', bookFinder.listening);
   launcher.classList.toggle('thinking', bookFinder.busy);
-  const label = bookFinder.speaking
+  const label = bookFinder.playbackBlocked
+    ? 'Amani is listening. Click the orb to hear the pending audio'
+    : bookFinder.speaking
     ? 'AI is speaking. Click to stop the conversation'
     : bookFinder.listening
       ? 'Listening. Click to stop the conversation'
@@ -1089,7 +1162,7 @@ function updateBookFinderOrbState() {
             ? bookFinder.error
             : bookFinder.greeted
               ? 'Start or resume a voice conversation'
-              : 'Starting an AI voice conversation';
+              : 'Click to start a voice conversation';
   launcher.setAttribute('aria-label', label);
   launcher.title = label;
 }
@@ -1234,7 +1307,10 @@ function setupBookFinder() {
   const launcher = document.getElementById('bookFinderLauncher');
   if (!launcher) return;
   launcher.addEventListener('click', () => {
-    if (bookFinder.active) stopBookFinderConversation(false);
+    if (bookFinder.playbackBlocked) {
+      stopBookFinderConversation(true);
+      void startBookFinderConversation();
+    } else if (bookFinder.active) stopBookFinderConversation(false);
     else void startBookFinderConversation();
   });
   initBookFinderWave();

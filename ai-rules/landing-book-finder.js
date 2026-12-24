@@ -60,38 +60,7 @@ function nextLandingGreetingIndex(type) {
 }
 
 function makeLandingBookFinderGreeting(name = '') {
-  let preferredLanguage = '';
-  try {
-    preferredLanguage = String(globalThis.localStorage.getItem('yourbookVoiceLanguage') || '').trim();
-  } catch (error) {
-    console.warn('Amani language preference could not be read:', error);
-  }
-  if (!preferredLanguage) {
-    return 'Before we get started, which language would you prefer us to speak?';
-  }
   const readerName = String(name || '').trim();
-  const language = preferredLanguage.split('-')[0].toLowerCase();
-  const localized = {
-    fr: readerName
-      ? [`Salut ${readerName} ! Les livres t’attendaient. On ouvre lequel ?`, `Ravie de te revoir, ${readerName}. Les histoires sont prêtes.`]
-      : ['Bienvenue dans le coin lecture ! Les histoires sont prêtes. Tu choisis la première.', 'Salut ! Les livres sont là, et promis, ils ne jugent pas ton choix.'],
-    es: readerName
-      ? [`¡Hola, ${readerName}! Los libros te estaban esperando. ¿Cuál abrimos?`, `Qué bueno verte otra vez, ${readerName}. Las historias están listas.`]
-      : ['¡Bienvenido al rincón de lectura! Las historias están listas. Tú eliges.', '¡Hola! Los libros están aquí y prometo que no juzgan tu elección.'],
-    pt: readerName
-      ? [`Olá, ${readerName}! Os livros estavam à tua espera. Qual abrimos?`, `Que bom ter-te de volta, ${readerName}. As histórias estão prontas.`]
-      : ['Bem-vindo ao cantinho da leitura! As histórias estão prontas. Tu escolhes.', 'Olá! Os livros estão aqui e prometo que não vão julgar a tua escolha.'],
-    fi: readerName
-      ? [`Hei ${readerName}! Kirjat ovat odottaneet sinua. Minkä avaamme?`, `Mukava nähdä taas, ${readerName}. Tarinat ovat valmiina.`]
-      : ['Tervetuloa lukuhuoneeseen! Kirjat odottavat, ja sinä saat valita mistä aloitamme.', 'Hei! Kirjat ovat valmiina. Minkä tarinan valitsemme ensimmäiseksi?'],
-    rw: readerName
-      ? [`Muraho ${readerName}! Ibitabo byari bikugereje. Dufungure ikihe?`, `Nejejwe no kongera kukubona, ${readerName}. Inkuru ziriteguye.`]
-      : ['Murakaza neza mu cyumba cyo gusomeramo! Inkuru ziriteguye, uhitemo aho dutangirira.', 'Muraho! Ibitabo birahari, hitamo icyo dutangiriraho.']
-  }[language];
-  if (localized) return localized[Math.floor(Math.random() * localized.length)];
-  if (language !== 'en') {
-    throw new Error(`A local welcome is not available in ${preferredLanguage}.`);
-  }
   const type = readerName ? 'returning' : 'newVisitor';
   const greeting = LANDING_GREETINGS[type][nextLandingGreetingIndex(type)];
   return greeting.replace('{name}', () => readerName);

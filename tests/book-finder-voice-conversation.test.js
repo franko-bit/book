@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../book-library.js', import.meta.url), 'utf8');
+const visibilityStart = source.indexOf('function syncBookFinderVisibility()');
+const visibilityEnd = source.indexOf('\nfunction getBookFinderGreeting()', visibilityStart);
+const visibilitySource = source.slice(visibilityStart, visibilityEnd);
 const readerAssistantSource = readFileSync(new URL('../book-reader-assistant.js', import.meta.url), 'utf8');
 const landingRulesSource = readFileSync(new URL('../ai-rules/landing-book-finder.js', import.meta.url), 'utf8');
 const assistantRulesSource = readFileSync(new URL('../ai-rules/open-book-assistant.js', import.meta.url), 'utf8');
@@ -14,6 +17,9 @@ const voiceGreetingSource = voiceConversationSource.slice(voiceGreetingStart, vo
 const browserSpeechStart = source.indexOf('async function speakBookFinderText(');
 const browserSpeechEnd = source.indexOf('\nfunction playBookFinderAudio(', browserSpeechStart);
 const browserSpeechSource = source.slice(browserSpeechStart, browserSpeechEnd);
+const audioPlaybackStart = source.indexOf('function playBookFinderAudio()');
+const audioPlaybackEnd = source.indexOf('\nfunction startBookFinderListening()', audioPlaybackStart);
+const audioPlaybackSource = source.slice(audioPlaybackStart, audioPlaybackEnd);
 const bookFinderSpeechStart = source.indexOf('async function speakBookFinderReply(');
 const bookFinderSpeechEnd = source.indexOf('\nfunction playBookFinderAudio()', bookFinderSpeechStart);
 const bookFinderSpeechSource = source.slice(bookFinderSpeechStart, bookFinderSpeechEnd);
@@ -23,24 +29,143 @@ const languageHelpers = source.slice(languageHelperStart, languageHelperEnd);
 const helperStart = source.indexOf('function normalizeBookFinderName(');
 const helperEnd = source.indexOf('\nasync function startBookFinderConversation()', helperStart);
 const finderHelpers = source.slice(helperStart, helperEnd);
+const storageHelpersStart = source.indexOf('function readStorage(');
+const storageHelpersEnd = source.indexOf('\nconst savedBookFinderName', storageHelpersStart);
+const storageHelpers = source.slice(storageHelpersStart, storageHelpersEnd);
 const greetingHelperStart = source.indexOf('async function getBookFinderGreeting()');
 const greetingHelperEnd = source.indexOf('\nasync function startBookFinderConversation()', greetingHelperStart);
 const greetingHelper = source.slice(greetingHelperStart, greetingHelperEnd);
 const start = source.indexOf('async function startBookFinderConversation()');
 const end = source.indexOf('function drawBookFinderWaveLayer(', start);
-const conversationCode = `const BOOK_FINDER_NAME_KEY = 'yourbookBookFinderName';\nconst BOOK_FINDER_VOICE_LANGUAGE_KEY = 'yourbookVoiceLanguage';\n${languageHelpers}\n${finderHelpers}\n${greetingHelper}\n${source.slice(start, end)}`;
+const conversationCode = `const BOOK_FINDER_NAME_KEY = 'yourbookBookFinderName';\nconst BOOK_FINDER_VOICE_LANGUAGE_KEY = 'yourbookVoiceLanguage';\nconst READER_NAME_KEY = 'readerName';\nconst AMANI_HISTORY_KEY = 'yourbookAmaniConversation';\n${storageHelpers}\n${languageHelpers}\n${finderHelpers}\n${greetingHelper}\n${source.slice(start, end)}`;
 const submitStart = source.indexOf('async function submitBookFinderTurn(');
 const submitEnd = source.indexOf('\nfunction updateBookFinderOrbState(', submitStart);
-const submitCode = `const BOOK_FINDER_NAME_KEY = 'yourbookBookFinderName';\nconst BOOK_FINDER_VOICE_LANGUAGE_KEY = 'yourbookVoiceLanguage';\nconst bookFinderLanguageSelect = null;\n${languageHelpers}\n${finderHelpers}\n${source.slice(submitStart, submitEnd)}`;
+const submitCode = `const BOOK_FINDER_NAME_KEY = 'yourbookBookFinderName';\nconst BOOK_FINDER_VOICE_LANGUAGE_KEY = 'yourbookVoiceLanguage';\nconst READER_NAME_KEY = 'readerName';\nconst AMANI_HISTORY_KEY = 'yourbookAmaniConversation';\nconst bookFinderLanguageSelect = null;\n${languageHelpers}\n${finderHelpers}\n${source.slice(submitStart, submitEnd)}`;
 const practiceHtml = readFileSync(new URL('../practice.html', import.meta.url), 'utf8');
 const readerViewStart = source.indexOf('function renderBookReader(book)');
 const readerViewEnd = source.indexOf('\nfunction updateBookReaderButton()', readerViewStart);
 const readerViewSource = source.slice(readerViewStart, readerViewEnd);
 
-test('landing Book Finder speaks its greeting, answers a visitor, then listens again', async () => {
+test('showing the library automatically starts the voice conversation', () => {
+  let starts = 0;
+  const widget = { hidden: true };
+  const context = {
+    bookFinder: { active: false, started: false, pausedForNavigation: false },
+    currentView: { name: 'library' },
+    document: { getElementById: id => id === 'bookFinderWidget' ? widget : null },
+    startBookFinderConversation: () => { starts += 1; },
+    stopBookFinderConversation() {},
+    updateBookFinderOrbState() {}
+  };
+  runInNewContext(visibilitySource, context);
+
+  context.syncBookFinderVisibility();
+
+  assert.equal(widget.hidden, false);
+  assert.equal(context.bookFinder.started, true);
+  assert.equal(starts, 1);
+
+  context.bookFinder.pausedForNavigation = true;
+  context.syncBookFinderVisibility();
+  assert.equal(context.bookFinder.pausedForNavigation, false);
+  assert.equal(starts, 2);
+});
+
+test('a blocked automatic welcome still starts microphone listening', async () => {
+  let listeningStarts = 0;
+  const context = {
+    AbortController,
+    bookFinder: {
+      active: false,
+      audio: {},
+      audioPurpose: 'greeting',
+      error: '',
+      history: [],
+      listening: false,
+      name: 'Alex',
+      nameRequested: false,
+      pendingSpeechPurpose: 'greeting',
+      pendingSpeechText: 'Hi Alex.'
+    },
+    document: {
+      getElementById: id => id === 'bookFinderLauncher'
+        ? { title: '', classList: { toggle() {} }, setAttribute() {} }
+        : null
+    },
+    localStorage: { getItem: () => null, setItem() {} },
+    readAmaniConversationHistory: () => [],
+    readSavedBookFinderName: () => 'Alex',
+    playBookFinderAudio: async () => {
+      context.bookFinder.playbackBlocked = true;
+      return false;
+    },
+    startBookFinderListening() { listeningStarts += 1; },
+    updateBookFinderOrbState() {}
+  };
+  runInNewContext(conversationCode, context);
+  context.playBookFinderAudio = async () => {
+    context.bookFinder.playbackBlocked = true;
+    return false;
+  };
+  context.startBookFinderListening = () => { listeningStarts += 1; };
+
+  await context.startBookFinderConversation();
+
+  assert.equal(context.bookFinder.active, true);
+  assert.equal(listeningStarts, 1);
+});
+
+test('a returning library conversation resumes listening without repeating its introduction', async () => {
+  const history = [
+    { role: 'assistant', content: 'Hi, I’m Amani. What should I call you?' },
+    { role: 'user', content: 'My name is Alex.' },
+    { role: 'assistant', content: 'Nice to meet you, Alex.' }
+  ];
+  let listeningStarts = 0;
+  const context = {
+    AbortController,
+    bookFinder: {
+      active: false,
+      audio: null,
+      greeted: false,
+      history: [],
+      listening: false,
+      name: '',
+      nameRequested: true,
+      pendingSpeechText: ''
+    },
+    document: {
+      getElementById: id => id === 'bookFinderLauncher'
+        ? { title: '', classList: { toggle() {} }, setAttribute() {} }
+        : null
+    },
+    localStorage: {
+      getItem: key => {
+        if (key === 'readerName') return 'Alex';
+        if (key === 'yourbookAmaniConversation') return JSON.stringify(history);
+        return null;
+      },
+      setItem() {}
+    },
+    startBookFinderListening() { listeningStarts += 1; },
+    updateBookFinderOrbState() {}
+  };
+  runInNewContext(conversationCode, context);
+  context.startBookFinderListening = () => { listeningStarts += 1; };
+
+  await context.startBookFinderConversation();
+
+  assert.equal(context.bookFinder.name, 'Alex');
+  assert.equal(context.bookFinder.greeted, true);
+  assert.equal(context.bookFinder.history.length, history.length);
+  assert.equal(listeningStarts, 1);
+});
+
+test('landing Book Finder keeps listening when a reply is blocked by autoplay', async () => {
   const events = [];
   const ttsRequests = [];
   const chatRequests = [];
+  const stored = new Map();
   const revokedUrls = [];
   const launcher = {
     attributes: {},
@@ -56,6 +181,11 @@ test('landing Book Finder speaks its greeting, answers a visitor, then listens a
     }
     play() {
       events.push('speaking');
+      if (this.url.endsWith('2')) {
+        return Promise.reject(Object.assign(new Error('User gesture required'), {
+          name: 'NotAllowedError'
+        }));
+      }
       return new Promise(resolve => setTimeout(() => {
         events.push('speech-ended');
         this.onended?.();
@@ -100,7 +230,10 @@ test('landing Book Finder speaks its greeting, answers a visitor, then listens a
       return { ok: true, blob: async () => ({}) };
     },
     navigator: { language: 'en-US' },
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: {
+      getItem: key => stored.get(key) || null,
+      setItem: (key, value) => stored.set(key, value)
+    },
     requestChat: async messages => {
       chatRequests.push(JSON.parse(JSON.stringify(messages)));
       return 'Mysteries are excellent. Do you prefer cozy clues or high-stakes twists?';
@@ -120,8 +253,14 @@ test('landing Book Finder speaks its greeting, answers a visitor, then listens a
   await context.startBookFinderConversation();
   assert.deepEqual(events.slice(0, 3), ['speaking', 'speech-ended', 'listening']);
   assert.equal(ttsRequests[0].body.provider, 'elevenlabs');
-  assert.match(ttsRequests[0].body.text, /(?:what|who|which|name|and you)\b/i);
+  assert.match(ttsRequests[0].body.text, /(?:call you|name|who am i talking to|and you are|what.s yours)/i);
+  assert.doesNotMatch(ttsRequests[0].body.text, /which language/i);
+  assert.equal(context.bookFinder.nameRequested, true);
   assert.equal(context.bookFinder.listening, true);
+  assert.match(
+    JSON.parse(stored.get('yourbookAmaniConversation'))[0].content,
+    /(?:call you|name|who am i talking to|and you are|what.s yours)/i
+  );
 
   const recognition = context.bookFinder.recognition;
   recognition.onresult({ results: [[{ transcript: 'I like mysteries.' }]] });
@@ -129,7 +268,8 @@ test('landing Book Finder speaks its greeting, answers a visitor, then listens a
   await new Promise((resolve, reject) => {
     const deadline = Date.now() + 1000;
     const waitForReply = () => {
-      if (chatRequests.length === 1 && ttsRequests.length === 2 && context.bookFinder.listening) {
+      if (chatRequests.length === 1 && ttsRequests.length === 2
+        && context.bookFinder.listening && context.bookFinder.playbackBlocked) {
         resolve();
       } else if (Date.now() >= deadline) {
         reject(new Error('The landing-page voice reply did not complete.'));
@@ -148,11 +288,17 @@ test('landing Book Finder speaks its greeting, answers a visitor, then listens a
   assert.equal(chatRequests[0].find(message => message.role === 'user').content, 'I like mysteries.');
   assert.deepEqual(ttsRequests.map(request => request.body.provider), ['elevenlabs', 'elevenlabs']);
   assert.equal(context.bookFinder.listening, true);
+  assert.equal(context.bookFinder.active, true);
+  assert.equal(context.bookFinder.playbackBlocked, true);
+  const savedHistory = JSON.parse(stored.get('yourbookAmaniConversation'));
+  assert.ok(savedHistory.some(message => message.role === 'user' && message.content === 'I like mysteries.'));
+  assert.ok(savedHistory.some(message => message.role === 'assistant'
+    && message.content === 'Mysteries are excellent. Do you prefer cozy clues or high-stakes twists?'));
   assert.equal(events.filter(event => event === 'listening').length, 2);
-  assert.deepEqual(revokedUrls, ['blob:welcome-1', 'blob:welcome-2']);
+  assert.deepEqual(revokedUrls, ['blob:welcome-1']);
 });
 
-test('new readers are asked for a language and returning readers get a greeting in their saved preference', () => {
+test('new and returning readers get English greetings that invite an introduction', () => {
   const context = {};
   runInNewContext(landingRulesSource, context);
   const greetings = [
@@ -160,9 +306,8 @@ test('new readers are asked for a language and returning readers get a greeting 
     runInNewContext("BookAiRules.landingBookFinder.greeting('')", context),
     runInNewContext("BookAiRules.landingBookFinder.greeting('')", context)
   ];
-  assert.ok(greetings.every(greeting => (
-    greeting === 'Before we get started, which language would you prefer us to speak?'
-  )));
+  assert.ok(greetings.every(greeting => /(?:call you|name|who am i talking to|and you are|what.s yours)/i.test(greeting)));
+  assert.ok(greetings.every(greeting => !/which language/i.test(greeting)));
 
   const returningContext = {
     localStorage: {
@@ -176,7 +321,7 @@ test('new readers are asked for a language and returning readers get a greeting 
     returningContext
   );
 
-  assert.ok(new Set(greetings).size === 1);
+  assert.ok(new Set(greetings).size > 1);
   assert.match(returningGreeting, /Alex/);
   assert.doesNotMatch(returningGreeting, /which language would you prefer/i);
 });
@@ -213,6 +358,7 @@ test('a shared name is saved locally and supplied to the AI on later turns', asy
 
   assert.equal(context.bookFinder.name, 'Alex');
   assert.equal(JSON.parse(stored.get('yourbookBookFinderName')), 'Alex');
+  assert.equal(stored.get('readerName'), 'Alex');
   assert.match(requests[0][0].content, /preferred name is "Alex"/);
   assert.equal(requests[0].find(message => message.role === 'user').content, 'My name is Alex.');
 });
@@ -260,7 +406,7 @@ test('a spoken language choice is saved and confirmed in that language', async (
   assert.equal(listeningStarts, 1);
 });
 
-test('returning Book Finder welcomes use a local greeting in the saved language', () => {
+test('returning Book Finder welcomes use English despite a saved language preference', () => {
   const context = {
     AbortController,
     bookFinder: { name: 'Alex', requestController: null },
@@ -275,10 +421,10 @@ test('returning Book Finder welcomes use a local greeting in the saved language'
   const greeting = context.getBookFinderGreeting();
 
   assert.match(greeting, /Alex/);
-  assert.match(greeting, /Salut|Ravie/);
+  assert.doesNotMatch(greeting, /Salut|Ravie/);
 });
 
-test('Finnish Book Finder and book-opening welcomes use local Finnish text without Groq', () => {
+test('Finnish language preferences do not change the English opening greetings', () => {
   const context = {
     AbortController,
     bookFinder: { name: 'Alex', requestController: null },
@@ -292,15 +438,26 @@ test('Finnish Book Finder and book-opening welcomes use local Finnish text witho
 
   const finderGreeting = context.getBookFinderGreeting();
   assert.match(finderGreeting, /Alex/);
-  assert.match(finderGreeting, /Hei|Mukava/);
 
   const readerContext = {
     getPreferredVoiceLanguage: () => 'fi-FI',
     pdfState: { title: 'The Book' },
-    pickNonRepeating: (_key, lines) => lines[0]
+    readVoiceName: () => '',
+    readAmaniConversationHistory: () => []
   };
   runInNewContext(voiceGreetingSource, readerContext);
-  assert.match(readerContext.voiceGreetingLine({}), /Hei|Tervetuloa/);
+  const readerGreeting = readerContext.voiceGreetingLine({ bookDiscussion: true });
+  assert.match(readerGreeting, /Hi, I’m Amani/);
+  assert.match(readerGreeting, /What should I call you/);
+  assert.doesNotMatch(readerGreeting, /which language/i);
+
+  const returningReaderContext = {
+    pdfState: { title: 'The Book' },
+    readVoiceName: () => 'Alex',
+    readAmaniConversationHistory: () => []
+  };
+  runInNewContext(voiceGreetingSource, returningReaderContext);
+  assert.match(returningReaderContext.voiceGreetingLine({ bookDiscussion: true }), /^Hi Alex,/);
 });
 
 test('landing page loads the Book Finder and library without transcript-fixture tooling', () => {
@@ -385,10 +542,61 @@ test('Book Finder falls back to browser speech when downloaded audio is blocked 
   assert.equal(context.bookFinder.pendingSpeechText, '');
 });
 
+test('Book Finder keeps fetched audio available for a click after autoplay is denied', async () => {
+  let playCount = 0;
+  let releases = 0;
+  const audio = {
+    currentTime: 0,
+    onended: null,
+    onerror: null,
+    play() {
+      playCount += 1;
+      if (playCount === 1) {
+        return Promise.reject(Object.assign(new Error('User gesture required'), {
+          name: 'NotAllowedError'
+        }));
+      }
+      this.onended?.();
+      return Promise.resolve();
+    }
+  };
+  const context = {
+    bookFinder: {
+      active: true,
+      audio,
+      audioUrl: 'blob:ready-audio',
+      error: '',
+      finishPlayback: null,
+      playbackBlocked: false,
+      speaking: false
+    },
+    console: { warn() {} },
+    releaseBookFinderAudio() {
+      releases += 1;
+      context.bookFinder.audio = null;
+      context.bookFinder.audioUrl = '';
+    },
+    updateBookFinderOrbState() {}
+  };
+  runInNewContext(audioPlaybackSource, context);
+
+  assert.equal(await context.playBookFinderAudio(), false);
+  assert.equal(context.bookFinder.playbackBlocked, true);
+  assert.match(context.bookFinder.error, /click the orb/i);
+  assert.equal(context.bookFinder.audio, audio);
+  assert.equal(releases, 0);
+
+  assert.equal(await context.playBookFinderAudio(), true);
+  assert.equal(context.bookFinder.audio, null);
+  assert.equal(releases, 1);
+});
+
 function createReaderAssistantContext({
   browserSpeech = false,
   readerView = false,
-  voiceLanguage = 'auto'
+  voiceLanguage = 'auto',
+  savedName = '',
+  conversationHistory = []
 } = {}) {
   const listeners = {};
   const recognitions = [];
@@ -471,7 +679,15 @@ function createReaderAssistantContext({
       if (url === '/api/groq') aiRequests += 1;
     },
     navigator: { language: 'en-US' },
-    localStorage: { getItem: () => voiceLanguage },
+    localStorage: {
+      getItem: key => {
+        if (key === 'yourbookVoiceLanguage') return voiceLanguage;
+        if (key === 'readerName') return savedName || null;
+        if (key === 'yourbookAmaniConversation') return JSON.stringify(conversationHistory);
+        return null;
+      },
+      setItem() {}
+    },
     setTimeout,
     clearTimeout,
     window
@@ -590,6 +806,33 @@ test('Reader assistant recognizes page explanations and whole-book overviews', (
   });
   assert.match(messages[0].content, /Test Book/);
   assert.match(messages[0].content, /Page text about a journey/);
+});
+
+test('Reader assistant continues the saved library conversation and uses the reader name', () => {
+  const history = [
+    { role: 'assistant', content: 'Hi, I’m Amani. What should I call you?' },
+    { role: 'user', content: 'My name is Alex.' },
+    { role: 'assistant', content: 'Nice to meet you, Alex.' },
+    { role: 'user', content: 'I enjoy mysteries.' },
+    { role: 'assistant', content: 'Good choice. What are you reading today?' },
+    { role: 'user', content: 'What is happening on this page?' }
+  ];
+  const { assistant } = createReaderAssistantContext({
+    savedName: 'Alex',
+    conversationHistory: history
+  });
+  const messages = assistant.buildReaderAssistantMessages('What is happening on this page?', {
+    title: 'Test Book',
+    scope: 'page',
+    text: 'A traveler reaches a bridge.'
+  });
+
+  assert.match(messages[0].content, /reader’s name is "Alex"/);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(messages.slice(1, -1))),
+    history.slice(0, -1)
+  );
+  assert.equal(messages.at(-1).content, 'What is happening on this page?');
 });
 
 test('Reader assistant understands repeat and continue requests from an interrupted passage', () => {

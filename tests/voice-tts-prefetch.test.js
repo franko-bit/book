@@ -144,7 +144,7 @@ test('language-specific voice conversation uses browser TTS when ElevenLabs fail
   assert.equal(result.language, 'fi-FI');
 });
 
-test('asks the first-time reader for a language when a book opens without starting microphone capture', async () => {
+test('book-opening welcome invites an introduction without asking for language or opening the microphone', async () => {
   let playCount = 0;
   let pauseCount = 0;
   let microphoneRequests = 0;
@@ -194,7 +194,8 @@ test('asks the first-time reader for a language when a book opens without starti
   const played = await context.speakBookOpeningWelcome('The Emerald City of Oz');
   assert.equal(played, true);
   assert.equal(requests.length, 1);
-  assert.equal(requests[0].text, 'Before we get started, which language would you prefer us to speak?');
+  assert.match(requests[0].text, /What should I call you/);
+  assert.doesNotMatch(requests[0].text, /which language/i);
   assert.equal(playCount, 1);
   assert.equal(microphoneRequests, 0);
 
@@ -203,7 +204,7 @@ test('asks the first-time reader for a language when a book opens without starti
   assert.deepEqual(revokedUrls, ['blob:book-welcome']);
 });
 
-test('book-opening welcomes use a local greeting in the saved language without Groq', async () => {
+test('book-opening welcome resumes the saved conversation and uses the reader name', async () => {
   let groqRequests = 0;
   const speechRequests = [];
   class MockAudio {
@@ -222,14 +223,23 @@ test('book-opening welcomes use a local greeting in the saved language without G
       groqRequests += 1;
       throw new Error('A book-opening welcome should not call Groq.');
     },
-    localStorage: { getItem: key => key === 'yourbookVoiceLanguage' ? 'fr-FR' : null },
+    localStorage: {
+      getItem: key => {
+        if (key === 'yourbookVoiceLanguage') return 'fr-FR';
+        if (key === 'readerName') return 'Alex';
+        if (key === 'yourbookAmaniConversation') return JSON.stringify([
+          { role: 'user', content: 'I like mysteries.' },
+          { role: 'assistant', content: 'Good choice. What are you reading?' }
+        ]);
+        return null;
+      }
+    },
     performance,
     pdfState: { title: 'The Emerald City of Oz' },
     showToast() {},
     window: {}
   };
   runInNewContext(source, context);
-  context.voiceGreetingLine = () => 'Salut, le livre nous attend !';
   context.fetchVoiceAudio = async text => {
     speechRequests.push(text);
     return { blob: {}, engine: 'server' };
@@ -237,7 +247,9 @@ test('book-opening welcomes use a local greeting in the saved language without G
 
   assert.equal(await context.speakBookOpeningWelcome('The Emerald City of Oz'), true);
   assert.equal(groqRequests, 0);
-  assert.deepEqual(speechRequests, ['Salut, le livre nous attend !']);
+  assert.match(speechRequests[0], /Welcome back, Alex/);
+  assert.match(speechRequests[0], /pick up our chat/);
+  assert.doesNotMatch(speechRequests[0], /What should I call you|which language/i);
 });
 
 test('book-opening welcome uses browser speech fallback in the saved language', async () => {
@@ -260,14 +272,12 @@ test('book-opening welcome uses browser speech fallback in the saved language', 
     }
   };
   runInNewContext(source, context);
-  context.voiceGreetingLine = () => 'Tervetuloa lukemaan!';
   context.fetchVoiceAudio = async text => ({ engine: 'browser', language: 'fi-FI', text });
 
   assert.equal(await context.speakBookOpeningWelcome('The Emerald City of Oz'), true);
-  assert.deepEqual(browserSpeech, [{
-    text: 'Tervetuloa lukemaan!',
-    language: 'fi-FI'
-  }]);
+  assert.equal(browserSpeech[0].language, 'fi-FI');
+  assert.match(browserSpeech[0].text, /Hi, I’m Amani/);
+  assert.doesNotMatch(browserSpeech[0].text, /which language/i);
 });
 
 test('animates the book voice wave while AI audio plays, even when the microphone is muted', () => {

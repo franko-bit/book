@@ -105,12 +105,12 @@ test('an explicit stop command interrupts immediately after speech begins', () =
 
 test('the opening welcome is not mistaken for the reader while Amani is speaking', () => {
   const { context, voice, interruptionCount, scheduledTurnCount } = createVoice();
-  context.beginBookOpeningWelcomeSpeech('Before we get started, which language would you prefer us to speak?');
+  context.beginBookOpeningWelcomeSpeech('Hi, I’m Amani. What should I call you?');
   voice.responseText = 'Hey there, ready to dive into the book?';
 
   context.handleVoiceRecognitionResult(voice, {
     resultIndex: 0,
-    results: [result('Before we get started')]
+    results: [result('Hi, I’m Amani. What should I call you?')]
   });
 
   assert.equal(interruptionCount(), 0);

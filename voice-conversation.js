@@ -1,6 +1,7 @@
 const voiceDom = id => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 var chatConversation = [];
 var chatConversationScope = 'reader';
+const AMANI_HISTORY_KEY = 'yourbookAmaniConversation';
 var chatInput = voiceDom('chatInput');
 var chatVoiceStatus = voiceDom('chatVoiceStatus');
 var chatVoiceButton = voiceDom('chatVoiceBtn');
@@ -203,9 +204,29 @@ function getVoiceAccent() {
 
 function readVoiceName() {
   try {
-    return (localStorage.getItem(VOICE_NAME_KEY) || '').trim().slice(0, 40);
+    const savedName = localStorage.getItem(VOICE_NAME_KEY);
+    if (savedName) return savedName.trim().slice(0, 40);
+    const bookFinderName = JSON.parse(localStorage.getItem('yourbookBookFinderName') || '""');
+    return String(bookFinderName || '').trim().slice(0, 40);
   } catch (error) {
     return '';
+  }
+}
+
+function readAmaniConversationHistory() {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const history = JSON.parse(localStorage.getItem(AMANI_HISTORY_KEY) || '[]');
+    if (!Array.isArray(history)) return [];
+    return history
+      .filter(message => ['user', 'assistant'].includes(message?.role)
+        && typeof message.content === 'string'
+        && message.content.trim())
+      .map(message => ({ role: message.role, content: message.content.trim().slice(0, 4000) }))
+      .slice(-10);
+  } catch (error) {
+    console.warn('Amani conversation history could not be loaded:', error);
+    return [];
   }
 }
 
@@ -472,78 +493,20 @@ function buildIdentityReply(voice) {
 }
 
 function voiceGreetingLine(voice) {
-  if (getPreferredVoiceLanguage() === 'auto') {
-    return 'Before we get started, which language would you prefer us to speak?';
-  }
-  const language = getPreferredVoiceLanguage().split('-')[0].toLowerCase();
+  const name = readVoiceName();
   const title = pdfState?.title || 'this book';
-  const lastPage = voice?.pageTrail?.[voice.pageTrail.length - 1];
-  if (language === 'fr') {
-    return pickNonRepeating('greeting:language:fr', voice?.bookDiscussion
-      ? [
-        lastPage != null ? `Ravie de te retrouver autour de ${title}. On s’était arrêtés vers la page ${lastPage}. Tu veux reprendre où ?` : `Ah, ${title}. Il nous attend. On commence où tu veux.`,
-        `${title} est là, prêt à nous embarquer. Qu’est-ce qui t’intrigue ?`
-      ]
-      : ['Salut ! Je suis là. De quoi as-tu envie de parler ?', 'Bonjour ! On se retrouve. Qu’est-ce qui t’amène ?']);
-  }
-  if (language === 'es') {
-    return pickNonRepeating('greeting:language:es', voice?.bookDiscussion
-      ? [
-        lastPage != null ? `Qué bueno volver a ${title}. Nos quedamos cerca de la página ${lastPage}. ¿Dónde quieres continuar?` : `Ah, ${title}. Ya nos está esperando. Empezamos por donde quieras.`,
-        `${title} está listo para acompañarnos. ¿Qué te ha llamado la atención?`
-      ]
-      : ['¡Hola! Aquí estoy. ¿De qué te apetece hablar?', '¡Qué bueno verte! ¿Qué tienes en mente?']);
-  }
-  if (language === 'pt') {
-    return pickNonRepeating('greeting:language:pt', voice?.bookDiscussion
-      ? [
-        lastPage != null ? `Que bom voltar a ${title}. Ficámos perto da página ${lastPage}. Onde queres continuar?` : `Ah, ${title}. Já está à nossa espera. Começamos por onde quiseres.`,
-        `${title} está pronto para nos acompanhar. O que te chamou a atenção?`
-      ]
-      : ['Olá! Estou por aqui. Sobre o que gostavas de conversar?', 'Que bom ter-te por aqui. O que tens em mente?']);
-  }
-  if (language === 'fi') {
-    return pickNonRepeating('greeting:language:fi', voice?.bookDiscussion
-      ? [
-        lastPage != null ? `Mukava palata kirjan ${title} pariin. Jäimme suunnilleen sivulle ${lastPage}. Mistä jatketaan?` : `Ah, ${title}. Se odottaa meitä. Voimme aloittaa mistä vain.`,
-        `${title} on valmiina. Mikä siinä kiinnitti huomiosi?`
-      ]
-      : ['Hei! Mukava nähdä sinua. Mistä haluaisit jutella?', 'Tervetuloa takaisin! Mitä sinulla on mielessä?']);
-  }
-  if (language === 'rw') {
-    return pickNonRepeating('greeting:language:rw', voice?.bookDiscussion
-      ? [
-        lastPage != null ? `Nejejwe no kongera kubonana kuri ${title}. Twari tugeze hafi y'urupapuro rwa ${lastPage}. Wakomeza he?` : `Dore ${title}, iradutegereje. Dutangirire aho ushaka.`,
-        `${title} iriteguye gusomerwa. Ni iki cyagushimishije?`
-      ]
-      : ['Muraho! Ndi hano. Ni iki wifuza kuganiraho?', 'Nejejwe no kongera kukubona. Ufite iki mu bitekerezo?']);
-  }
-  const persona = getVoicePersona();
-  const accent = getVoiceAccent();
+  const hasPreviousConversation = readAmaniConversationHistory().some(message => message.role === 'user');
   if (voice?.bookDiscussion) {
-    if (accent === voiceAccents.nigerian) {
-      if (lastPage != null && chatConversation.length) {
-        return `Welcome back to ${title}, my guy. Last time we were around page ${lastPage}. Continue from wherever you like.`;
-      }
-      return lastBookOpeningWelcomeTitle === title
-        ? `All right, my guy, the book has made its entrance. What caught your eye?`
-        : `Ah, ${title}. Nice one. Make we start wherever you like.`;
+    if (name && hasPreviousConversation) {
+      return `Welcome back, ${name}. I see you’ve opened ${title}. We can pick up our chat or explore the book together. What’s on your mind?`;
     }
-    if (lastPage != null && chatConversation.length) {
-      return `Welcome back to ${title}. Last time we were around page ${lastPage}. Pick up wherever you like.`;
-    }
-    return lastBookOpeningWelcomeTitle === title
-      ? `All right, ${title} has made its entrance. What caught your eye?`
-      : persona.bookGreeting(title);
+    return name
+      ? `Hi ${name}, welcome to ${title}. Would you like to read, talk about it, or just see where the conversation goes?`
+      : `Hi, I’m Amani. What should I call you? We can read ${title}, talk about it, or just see where the conversation goes.`;
   }
-  if (accent === voiceAccents.nigerian) {
-    return pickNonRepeating('greeting:nigerian', [
-      'How far? You’re here. I’m ready whenever you are.',
-      'Ehen! Good timing. Make we talk.',
-      'Omo, I was just waiting for you. Talk to me.'
-    ]);
-  }
-  return pickRandom(persona.greetings);
+  return name
+    ? `Hi ${name}, good to see you. What would you like to talk about?`
+    : 'Hi, I’m Amani. What should I call you? What’s on your mind?';
 }
 
 function describeReadingPosition(voice) {
@@ -1719,14 +1682,26 @@ function maybeSubmitVoiceTurn(voice) {
 // Keep local replies in the voice transcript and recent conversation state.
 function logLocalAssistantLine(text) {
   chatConversation.push({ role: 'assistant', content: text });
+  chatConversation = chatConversation.slice(-10);
+  saveAmaniVoiceHistory();
 }
 
 // Instant local replies keep reading commands independent of the Understanding page.
 function answerVoiceLocally(voice, transcript, reply, { speak = true } = {}) {
   chatConversation.push({ role: 'user', content: transcript });
+  chatConversation = chatConversation.slice(-10);
+  saveAmaniVoiceHistory();
   logLocalAssistantLine(reply);
   setVoiceCaption(reply, 'ai');
   if (speak) speakVoiceSystemLine(voice, reply);
+}
+
+function saveAmaniVoiceHistory() {
+  try {
+    localStorage.setItem(AMANI_HISTORY_KEY, JSON.stringify(chatConversation.slice(-10)));
+  } catch (error) {
+    console.error('Amani conversation history could not be saved:', error);
+  }
 }
 
 async function changeVoiceConversationLanguage(voice, transcript, language) {
@@ -2736,6 +2711,7 @@ function toggleVoiceConversation(options = {}) {
   }
   ensureVoicePageExtras();
 
+  if (!chatConversation.length) chatConversation = readAmaniConversationHistory();
   const memory = loadVoiceMemory();
   lastVoiceSubtitleEntries = [];
   if (voiceConversationSubtitleStatus) voiceConversationSubtitleStatus.textContent = '';
@@ -2860,9 +2836,7 @@ async function speakBookOpeningWelcome(title) {
 
   try {
     const preferredLanguage = getPreferredVoiceLanguage();
-    const welcome = preferredLanguage === 'auto'
-      ? 'Before we get started, which language would you prefer us to speak?'
-      : voiceGreetingLine({ bookDiscussion: true, pageTrail: [] });
+    const welcome = voiceGreetingLine({ bookDiscussion: true, pageTrail: [] });
     const fetched = await fetchVoiceAudio(welcome, controller.signal);
     if (controller.signal.aborted || pdfState?.title !== title) return false;
     if (fetched.engine === 'browser') {

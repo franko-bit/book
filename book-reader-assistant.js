@@ -12,6 +12,9 @@
     ttsProvider: READER_ASSISTANT_RULES.readerAssistant.ttsProvider,
     systemPrompt: READER_ASSISTANT_RULES.readerAssistant.systemPrompt
   });
+  const AMANI_HISTORY_KEY = 'yourbookAmaniConversation';
+  const READER_NAME_KEY = 'readerName';
+  const BOOK_FINDER_NAME_KEY = 'yourbookBookFinderName';
   const state = {
     viewActive: false,
     active: false,
@@ -49,7 +52,7 @@
     lastAssistantAudioBlob: null,
     readerText: '',
     contextRequests: new Map(),
-    history: [],
+    history: readAmaniConversationHistory(),
     lastReadingCommandKey: '',
     lastReadingCommandAt: 0,
     lastTranslationCommandKey: '',
@@ -83,6 +86,47 @@
     } catch (error) {
       console.warn('Voice language preference could not be read:', error);
       return 'auto';
+    }
+  }
+
+  function readAmaniConversationHistory() {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const history = JSON.parse(localStorage.getItem(AMANI_HISTORY_KEY) || '[]');
+      if (!Array.isArray(history)) return [];
+      return history
+        .filter(message => ['user', 'assistant'].includes(message?.role)
+          && typeof message.content === 'string'
+          && message.content.trim())
+        .map(message => ({ role: message.role, content: message.content.trim().slice(0, 4000) }))
+        .slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+    } catch (error) {
+      console.warn('Amani conversation history could not be loaded:', error);
+      return [];
+    }
+  }
+
+  function saveAmaniConversationHistory() {
+    try {
+      localStorage.setItem(
+        AMANI_HISTORY_KEY,
+        JSON.stringify(state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages))
+      );
+    } catch (error) {
+      console.error('Amani conversation history could not be saved:', error);
+    }
+  }
+
+  function getSavedReaderName() {
+    if (typeof localStorage === 'undefined') return '';
+    try {
+      const savedName = localStorage.getItem(READER_NAME_KEY);
+      if (savedName) return savedName.trim().slice(0, 40);
+      const bookFinderName = JSON.parse(localStorage.getItem(BOOK_FINDER_NAME_KEY) || '""');
+      return String(bookFinderName || '').trim().slice(0, 40);
+    } catch (error) {
+      console.warn('The saved reader name could not be loaded:', error);
+      return '';
     }
   }
 
@@ -158,6 +202,7 @@
       state.history.push({ role: 'user', content: String(transcript || '').trim() });
       state.history.push({ role: 'assistant', content: summary });
       state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+      saveAmaniConversationHistory();
       await speakReply(summary);
     } catch (error) {
       state.error = error.message;
@@ -864,6 +909,7 @@
       { role: 'assistant', content: reply }
     );
     state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+    saveAmaniConversationHistory();
     updateLauncher();
     await speakReply(reply);
   }
@@ -1341,8 +1387,17 @@
     const languageInstruction = preferredLanguage === 'auto'
       ? 'Respond in the language used in the reader’s latest message, unless they request another language.'
       : `Respond in ${getVoiceLanguageLabel(preferredLanguage)} unless the reader explicitly requests a different language.`;
+    const readerName = getSavedReaderName();
+    const identityInstruction = readerName
+      ? `The reader’s name is ${JSON.stringify(readerName)}. Use it naturally and do not ask for their name again.`
+      : '';
     return [
-      { role: 'system', content: `${READER_ASSISTANT_CONFIG.systemPrompt}\n\n${languageInstruction}\n\n${contextInstruction}` },
+      { role: 'system', content: [
+        READER_ASSISTANT_CONFIG.systemPrompt,
+        languageInstruction,
+        identityInstruction,
+        contextInstruction
+      ].filter(Boolean).join('\n\n') },
       ...state.history.slice(0, -1).slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages),
       { role: 'user', content: text }
     ];
@@ -1363,8 +1418,10 @@
   async function askReaderAssistant(text, context) {
     state.busy = true;
     state.error = '';
+    state.history = readAmaniConversationHistory();
     state.history.push({ role: 'user', content: text });
     state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+    saveAmaniConversationHistory();
     updateLauncher();
     const controller = new AbortController();
     state.requestController = controller;
@@ -1385,6 +1442,7 @@
       state.awaitingReadLocation = assistantAskedForReadLocation(reply);
       state.history.push({ role: 'assistant', content: reply });
       state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+      saveAmaniConversationHistory();
       state.busy = false;
       updateLauncher();
       await speakReply(reply);
@@ -1392,6 +1450,7 @@
       if (error.name !== 'AbortError') {
         state.error = `Reader assistant failed: ${error.message}`;
         state.history.pop();
+        saveAmaniConversationHistory();
         console.error('Reader assistant request failed:', error);
       }
     } finally {
@@ -1421,6 +1480,7 @@
     state.error = '';
     state.history.push({ role: 'user', content: transcript });
     state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+    saveAmaniConversationHistory();
     updateLauncher();
     const controller = new AbortController();
     state.requestController = controller;
@@ -1442,6 +1502,7 @@
       if (!reply) throw new Error('The AI returned an empty language-change reply.');
       state.history.push({ role: 'assistant', content: reply });
       state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+      saveAmaniConversationHistory();
       state.busy = false;
       updateLauncher();
       await speakReply(reply);
@@ -1449,6 +1510,7 @@
       if (error.name !== 'AbortError') {
         state.error = `Could not switch to ${language.label}: ${error.message}`;
         state.history.pop();
+        saveAmaniConversationHistory();
         console.error('Reader assistant language change failed:', error);
       }
     } finally {
@@ -1526,6 +1588,7 @@
       if (pageNumber != null) {
         state.history.push({ role: 'user', content: String(transcript || '').trim() });
         state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+        saveAmaniConversationHistory();
         handleReadingCommand({ type: 'yourbook:read-book-page', pageNumber });
         return;
       }
@@ -1538,6 +1601,7 @@
         { role: 'assistant', content: reply }
       );
       state.history = state.history.slice(-READER_ASSISTANT_CONFIG.maxHistoryMessages);
+      saveAmaniConversationHistory();
       state.awaitingReadLocation = true;
       state.lastAssistantResponse = reply;
       state.error = '';
