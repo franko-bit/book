@@ -1,34 +1,24 @@
+import './load-env.js';
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { Readable } from 'node:stream';
-import dotenv from 'dotenv';
-import multer from 'multer';
-import crypto from 'crypto';
-import { PDFParse } from 'pdf-parse';
-
-dotenv.config();
+import { handleAccentTts } from './voice-accent-tts.js';
+import { preserveVoiceSystemPrompt } from './voice-message-window.js';
+import { createElevenLabsTtsRequest } from './elevenlabs-language-support.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const uploadsDir = path.join(__dirname, 'uploads');
-const introductionsDir = path.join(__dirname, 'introductions');
-fs.mkdirSync(uploadsDir, { recursive: true });
-fs.mkdirSync(introductionsDir, { recursive: true });
+const localBooksDir = path.join(__dirname, 'uploads');
+fs.mkdirSync(localBooksDir, { recursive: true });
 
 const app = express();
-const upload = multer({ storage: multer.memoryStorage() });
-const audioUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024, files: 1 }
-});
-
 // Parse JSON bodies from the frontend
 app.use(express.json({ limit: '5mb' }));
 
 // Groq API endpoint (proxied)
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_URL = process.env.GROQ_URL || 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
 const DEFAULT_NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
 const DEFAULT_NVIDIA_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
@@ -37,7 +27,9 @@ const NVIDIA_CHAT_TIMEOUT_MS = 60000;
 const NVIDIA_VOICE_TIMEOUT_MS = 20000;
 const GROQ_VOICE_TIMEOUT_MS = 15000;
 const NVIDIA_COOLDOWN_MS = 60000;
+const NVIDIA_VISION_COOLDOWN_MS = 15000;
 let nvidiaUnavailableUntil = 0;
+let nvidiaVisionUnavailableUntil = 0;
 
 // API key rotation for rate limiting
 let currentApiKeyIndex = 0;
@@ -57,89 +49,6 @@ function getCurrentGroqApiKey() {
   const keys = getGroqApiKeys();
   return keys[currentApiKeyIndex] || keys[0];
 }
-
-app.post('/api/transcribe', (req, res, next) => {
-  audioUpload.single('file')(req, res, error => {
-    if (!error) return next();
-    const status = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
-    return res.status(status).json({
-      error: status === 413 ? 'Recording must be 25 MB or smaller.' : 'The audio upload could not be read.'
-    });
-  });
-}, async (req, res) => {
-  if (!getGroqApiKeys().length) {
-    return res.status(503).json({ error: 'Audio transcription requires GROQ_API_KEY to be configured on the server.' });
-  }
-  if (!req.file) return res.status(400).json({ error: 'An audio recording is required.' });
-  const audioType = req.file.mimetype.toLowerCase().split(';')[0];
-  const extensionByType = {
-    'audio/flac': 'flac',
-    'audio/m4a': 'm4a',
-    'audio/mp3': 'mp3',
-    'audio/mp4': 'm4a',
-    'audio/mpeg': 'mp3',
-    'audio/ogg': 'ogg',
-    'audio/wav': 'wav',
-    'audio/webm': 'webm',
-    'audio/x-m4a': 'm4a',
-    'audio/x-wav': 'wav'
-  };
-  const extension = extensionByType[audioType];
-  if (!extension) {
-    return res.status(415).json({ error: 'Only audio recordings can be transcribed.' });
-  }
-
-  const formData = new FormData();
-  formData.append('file', new Blob([req.file.buffer], { type: req.file.mimetype }), `practice-recording.${extension}`);
-  formData.append('model', 'whisper-large-v3');
-  formData.append('response_format', 'verbose_json');
-  formData.append('timestamp_granularities[]', 'word');
-  formData.append('timestamp_granularities[]', 'segment');
-  const language = typeof req.body.language === 'string' ? req.body.language.trim().toLowerCase() : '';
-  if (/^[a-z]{2}$/.test(language)) formData.append('language', language);
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 120000);
-  try {
-    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${getCurrentGroqApiKey()}` },
-      body: formData,
-      signal: controller.signal
-    });
-    const responseText = await response.text();
-    if (!response.ok) {
-      console.error(`Groq audio transcription failed with HTTP ${response.status}.`);
-      return res.status(response.status >= 400 && response.status < 500 ? response.status : 502)
-        .json({ error: 'The audio transcription service could not process this recording. Please try again.' });
-    }
-
-    let result;
-    try {
-      result = JSON.parse(responseText);
-    } catch (error) {
-      console.error('Groq audio transcription returned invalid JSON:', error.message);
-      return res.status(502).json({ error: 'The audio transcription service returned an invalid response.' });
-    }
-    if (typeof result.text !== 'string' || !result.text.trim()) {
-      return res.status(422).json({ error: 'No speech could be transcribed from this recording.' });
-    }
-    return res.json({
-      text: result.text.trim(),
-      duration: Number.isFinite(result.duration) ? result.duration : null,
-      words: Array.isArray(result.words) ? result.words : []
-    });
-  } catch (error) {
-    console.error('Groq audio transcription request failed:', error.message);
-    return res.status(502).json({
-      error: error.name === 'AbortError'
-        ? 'Audio transcription timed out. Please try again.'
-        : 'The audio transcription service is unavailable. Please try again.'
-    });
-  } finally {
-    clearTimeout(timeoutId);
-  }
-});
 
 function getVisionImageParts(messages) {
   const imageParts = [];
@@ -178,6 +87,7 @@ async function requestNvidiaChat(body, { timeoutMs = NVIDIA_CHAT_TIMEOUT_MS, sig
   else signal?.addEventListener('abort', abortFromCaller, { once: true });
   try {
     const requestBody = { ...body };
+    const usesVision = getVisionImageParts(requestBody.messages).length > 0;
     delete requestBody.taskType;
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
@@ -187,7 +97,9 @@ async function requestNvidiaChat(body, { timeoutMs = NVIDIA_CHAT_TIMEOUT_MS, sig
       },
       body: JSON.stringify({
         ...requestBody,
-        model: process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
+        model: usesVision
+          ? process.env.NVIDIA_VISION_MODEL || DEFAULT_NVIDIA_MODEL
+          : process.env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL,
         top_p: requestBody.top_p ?? 0.95,
         seed: requestBody.seed ?? 42,
         chat_template_kwargs: requestBody.chat_template_kwargs ?? { enable_thinking: true },
@@ -208,13 +120,64 @@ async function requestNvidiaChat(body, { timeoutMs = NVIDIA_CHAT_TIMEOUT_MS, sig
   }
 }
 
-async function pipeSseResponse(upstream, res) {
+async function pipeSseResponse(upstream, res, { requireContent = false } = {}) {
   const contentType = upstream.headers.get('content-type') || '';
   if (!contentType.includes('text/event-stream')) {
     const text = await upstream.text();
+    if (requireContent) {
+      let content = '';
+      try {
+        const data = JSON.parse(text);
+        content = data.choices?.[0]?.message?.content || '';
+      } catch {
+        content = '';
+      }
+      if (typeof content !== 'string' || !content.trim()) return false;
+    }
     res.status(upstream.status).type(contentType || 'application/json').send(text);
-    return;
+    return true;
   }
+
+  const reader = upstream.body?.getReader();
+  if (!reader) return !requireContent;
+  const decoder = new TextDecoder();
+  const bufferedChunks = [];
+  let pending = '';
+  let hasContent = false;
+  let streamEnded = false;
+  const inspectLine = line => {
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    try {
+      const event = JSON.parse(data);
+      const choice = event.choices?.[0];
+      const content = choice?.delta?.content ?? choice?.message?.content;
+      if (typeof content === 'string' && content.trim()) hasContent = true;
+    } catch {
+      // Ignore non-JSON SSE data; the client applies the same validation.
+    }
+  };
+
+  while (requireContent && !hasContent && !streamEnded) {
+    const { done, value } = await reader.read();
+    if (value) {
+      bufferedChunks.push(value);
+      pending += decoder.decode(value, { stream: !done });
+      const lines = pending.split(/\r?\n/);
+      pending = lines.pop() || '';
+      for (const line of lines) inspectLine(line);
+    }
+    if (done) {
+      if (pending) inspectLine(pending);
+      streamEnded = true;
+    }
+  }
+  if (requireContent && !hasContent) {
+    reader.releaseLock();
+    return false;
+  }
+
   res.status(200).set({
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -222,8 +185,8 @@ async function pipeSseResponse(upstream, res) {
     'X-Accel-Buffering': 'no'
   });
   res.flushHeaders();
-  for await (const chunk of upstream.body) {
-    if (res.destroyed) break;
+  const writeChunk = async chunk => {
+    if (res.destroyed) return;
     if (!res.write(chunk)) {
       await new Promise((resolve, reject) => {
         const onDrain = () => {
@@ -242,8 +205,113 @@ async function pipeSseResponse(upstream, res) {
         res.once('close', onClose);
       });
     }
+  };
+  for (const chunk of bufferedChunks) await writeChunk(chunk);
+  while (!streamEnded && !res.destroyed) {
+    const { done, value } = await reader.read();
+    if (done) {
+      streamEnded = true;
+      break;
+    }
+    if (value) await writeChunk(value);
   }
+  reader.releaseLock();
   if (!res.destroyed) res.end();
+  return true;
+}
+
+function hasAssistantContent(contentType, text) {
+  if (contentType.includes('text/event-stream')) {
+    return String(text || '').split(/\r?\n\r?\n/).some(frame => {
+      const data = frame.split(/\r?\n/)
+        .filter(line => line.startsWith('data:'))
+        .map(line => line.slice(5).trim())
+        .join('\n');
+      if (!data || data === '[DONE]') return false;
+      try {
+        const event = JSON.parse(data);
+        const content = event.choices?.[0]?.delta?.content
+          ?? event.choices?.[0]?.message?.content;
+        return typeof content === 'string' && Boolean(content.trim());
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  try {
+    const data = JSON.parse(String(text || ''));
+    const content = data.choices?.[0]?.message?.content ?? data.text ?? data.reply;
+    return typeof content === 'string' && Boolean(content.trim());
+  } catch {
+    return false;
+  }
+}
+
+async function tryNvidiaChatFallback(body, res) {
+  if (!process.env.NVIDIA_API_KEY || res.destroyed) return false;
+  const controller = new AbortController();
+  const abortOnDisconnect = () => controller.abort();
+  let upstreamRequest;
+  res.once('close', abortOnDisconnect);
+  try {
+    upstreamRequest = await requestNvidiaChat(body, { signal: controller.signal });
+    if (!upstreamRequest.response.ok) {
+      const errorText = await upstreamRequest.response.text();
+      console.warn(
+        `NVIDIA chat fallback returned HTTP ${upstreamRequest.response.status}: ${errorText.slice(0, 200)}`
+      );
+      return false;
+    }
+    if (await pipeSseResponse(upstreamRequest.response, res, { requireContent: true })) return true;
+    console.warn('NVIDIA chat fallback returned a successful response with no answer content.');
+    return false;
+  } catch (error) {
+    if (res.headersSent && !res.destroyed) {
+      res.write(`event: error\ndata: ${JSON.stringify({ error: 'The AI response was interrupted. Please try again.' })}\n\n`);
+      res.end();
+      return true;
+    }
+    if (!res.destroyed) console.warn(`NVIDIA chat fallback failed: ${error.message}`);
+    return false;
+  } finally {
+    res.off('close', abortOnDisconnect);
+    if (upstreamRequest) {
+      clearTimeout(upstreamRequest.timeoutId);
+      upstreamRequest.release?.();
+    }
+  }
+}
+
+async function tryGroqVision(body, res) {
+  if (!getGroqApiKeys().length || res.destroyed) return false;
+  try {
+    const response = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${getCurrentGroqApiKey()}`
+      },
+      body: JSON.stringify({
+        model: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
+        messages: body.messages,
+        max_tokens: body.max_tokens || 320,
+        reasoning_effort: 'none',
+        stream: true
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) {
+      console.warn(`Groq vision returned HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+      return false;
+    }
+    if (await pipeSseResponse(response, res, { requireContent: true })) return true;
+    console.warn('Groq vision returned a successful stream with no answer content.');
+    return false;
+  } catch (error) {
+    console.warn('Groq vision failed:', error.message);
+    return res.headersSent;
+  }
 }
 
 app.post('/api/chat', async (req, res) => {
@@ -255,13 +323,20 @@ app.post('/api/chat', async (req, res) => {
   const imageParts = getVisionImageParts(body.messages);
   const imageValidationError = validateVisionImageParts(imageParts);
   if (imageValidationError) return res.status(400).json({ error: imageValidationError });
+  const hasImages = imageParts.length > 0;
   if (!process.env.NVIDIA_API_KEY) {
+    if (hasImages && body.allow_groq_vision_fallback === true && await tryGroqVision(body, res)) return;
     return res.status(503).json({ error: 'Chat requires NVIDIA_API_KEY to be configured on the server.' });
   }
-  if (Date.now() < nvidiaUnavailableUntil) {
-    const retryAfterSeconds = Math.ceil((nvidiaUnavailableUntil - Date.now()) / 1000);
+  const unavailableUntil = hasImages ? nvidiaVisionUnavailableUntil : nvidiaUnavailableUntil;
+  if (Date.now() < unavailableUntil) {
+    if (hasImages && body.allow_groq_vision_fallback === true && await tryGroqVision(body, res)) return;
+    const retryAfterSeconds = Math.ceil((unavailableUntil - Date.now()) / 1000);
     res.set('Retry-After', String(retryAfterSeconds));
-    return res.status(503).json({ error: 'NVIDIA chat is temporarily unavailable. Please try again shortly.' });
+    const error = hasImages
+      ? 'NVIDIA screen analysis is temporarily unavailable. Please try again shortly.'
+      : 'NVIDIA chat is temporarily unavailable. Please try again shortly.';
+    return res.status(503).json({ error });
   }
 
   let upstreamRequest;
@@ -274,27 +349,62 @@ app.post('/api/chat', async (req, res) => {
   };
   res.on('close', abortOnDisconnect);
   try {
-    upstreamRequest = await requestNvidiaChat(body);
-    const { response } = upstreamRequest;
-    if (!response.ok) {
-      if (response.status === 429 || response.status >= 500) nvidiaUnavailableUntil = Date.now() + NVIDIA_COOLDOWN_MS;
-      const errorText = await response.text();
-      return res.status(response.status).type(response.headers.get('content-type') || 'application/json').send(errorText);
+    let response;
+    for (let attempt = 0; ; attempt += 1) {
+      upstreamRequest = await requestNvidiaChat(body);
+      response = upstreamRequest.response;
+      if (response.ok || !hasImages || attempt > 0 || response.status < 500) break;
+
+      console.warn(`NVIDIA screen analysis returned HTTP ${response.status}; retrying once.`);
+      await response.text();
+      clearTimeout(upstreamRequest.timeoutId);
+      upstreamRequest.release?.();
+      upstreamRequest = null;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      if (clientDisconnected) return;
     }
 
-    nvidiaUnavailableUntil = 0;
-    await pipeSseResponse(response, res);
+    if (!response.ok) {
+      if (response.status === 429 || response.status >= 500) {
+        const cooldown = hasImages
+          ? response.status === 429 ? NVIDIA_COOLDOWN_MS : NVIDIA_VISION_COOLDOWN_MS
+          : NVIDIA_COOLDOWN_MS;
+        if (hasImages) nvidiaVisionUnavailableUntil = Date.now() + cooldown;
+        else nvidiaUnavailableUntil = Date.now() + cooldown;
+      }
+      const errorText = await response.text();
+      const canUseGroqFallback = hasImages
+        && body.allow_groq_vision_fallback === true
+        && (response.status === 429 || response.status >= 500);
+      if (canUseGroqFallback && await tryGroqVision(body, res)) return;
+      const status = canUseGroqFallback ? 503 : response.status;
+      return res.status(status).type(response.headers.get('content-type') || 'application/json').send(errorText);
+    }
+
+    if (hasImages) nvidiaVisionUnavailableUntil = 0;
+    else nvidiaUnavailableUntil = 0;
+    if (await pipeSseResponse(response, res, { requireContent: true })) return;
+    console.warn('NVIDIA chat returned a successful stream with no answer content.');
+    if (hasImages && body.allow_groq_vision_fallback === true && await tryGroqVision(body, res)) return;
+    return res.status(502).json({ error: 'The AI provider returned an empty answer. Please try again.' });
   } catch (error) {
     if (clientDisconnected) {
       console.debug('Chat client aborted (normal barge-in).');
       return;
     }
-    if (!res.destroyed) nvidiaUnavailableUntil = Date.now() + NVIDIA_COOLDOWN_MS;
-    console.error('NVIDIA chat request failed:', error.message);
+    if (!res.destroyed) {
+      if (hasImages) nvidiaVisionUnavailableUntil = Date.now() + NVIDIA_VISION_COOLDOWN_MS;
+      else nvidiaUnavailableUntil = Date.now() + NVIDIA_COOLDOWN_MS;
+    }
+    console.error(hasImages ? 'NVIDIA screen analysis failed:' : 'NVIDIA chat request failed:', error.message);
     if (res.destroyed) return;
     if (res.headersSent) {
       res.write(`event: error\ndata: ${JSON.stringify({ error: 'The NVIDIA chat stream was interrupted. Please try again.' })}\n\n`);
       return res.end();
+    }
+    if (hasImages && body.allow_groq_vision_fallback === true) {
+      if (await tryGroqVision(body, res)) return;
+      return res.status(503).json({ error: 'NVIDIA and Groq screen analysis are temporarily unavailable.' });
     }
     return res.status(502).json({ error: 'The NVIDIA chat service is unavailable. Please try again later.' });
   } finally {
@@ -313,9 +423,9 @@ app.post('/api/chat/voice', async (req, res) => {
   }
 
   const voiceBody = {
-    messages: body.messages.slice(-12),
+    messages: preserveVoiceSystemPrompt(body.messages),
     temperature: typeof body.temperature === 'number' ? body.temperature : 0.85,
-    max_tokens: Math.min(Math.max(Number(body.max_tokens) || 80, 1), 120),
+    max_tokens: Math.min(Math.max(Number(body.max_tokens) || 80, 1), 320),
     stream: true
   };
   const clientController = new AbortController();
@@ -350,11 +460,12 @@ app.post('/api/chat/voice', async (req, res) => {
           signal: groqController.signal
         });
         if (groqResponse.ok) {
-          await pipeSseResponse(groqResponse, res);
-          return;
+          if (await pipeSseResponse(groqResponse, res, { requireContent: true })) return;
+          console.warn('Groq voice returned a successful stream with no answer; trying NVIDIA.');
+        } else {
+          const errorText = await groqResponse.text();
+          console.warn(`Groq voice returned ${groqResponse.status}: ${errorText.slice(0, 200)}`);
         }
-        const errorText = await groqResponse.text();
-        console.warn(`Groq voice returned ${groqResponse.status}: ${errorText.slice(0, 200)}`);
       } catch (error) {
         if (clientDisconnected || res.destroyed) return;
         if (res.headersSent) {
@@ -396,7 +507,8 @@ app.post('/api/chat/voice', async (req, res) => {
         .send(errorText);
     }
     nvidiaUnavailableUntil = 0;
-    await pipeSseResponse(upstreamRequest.response, res);
+    if (await pipeSseResponse(upstreamRequest.response, res, { requireContent: true })) return;
+    return res.status(502).json({ error: 'The voice AI provider returned an empty answer. Please try again.' });
   } catch (error) {
     if (clientDisconnected || res.destroyed || error.name === 'AbortError') return;
     console.error('Voice chat request failed:', error.message);
@@ -426,55 +538,6 @@ const UNSUPPORTED_GROQ_MODELS = new Set([
   'deepseek-r1-distill-llama-70b'
 ]);
 
-function sanitizeGroqText(rawText) {
-  let text = String(rawText || '');
-
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
-  text = text.replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '');
-  text = text.replace(/<\s*\/?think[^>]*>/gi, '');
-  text = text.replace(/```[\s\S]*?```/gi, '');
-  text = text.replace(/```json|```/gi, '');
-
-  const sourceAppendix = text.search(/\n\s*2\s*\n\s*crime-and-punishment\b/i);
-  if (sourceAppendix >= 0) {
-    text = text.slice(0, sourceAppendix).trim();
-  }
-
-  const combinedTranslations = [...text.matchAll(/\bCombine(?:d)?\s*:\s*([\s\S]*?)(?=\n\s*(?:-\s*|Actually|Let's|Wait|$))/gi)];
-  if (combinedTranslations.length) {
-    text = combinedTranslations[combinedTranslations.length - 1][1].trim();
-  }
-
-  const assembledTranslation = text.match(/Assemble and Refine(?:\s*\([^)]*\))?\s*:\s*([\s\S]*?)(?=\bCheck accuracy and tone\b)/i);
-  if (assembledTranslation) {
-    text = assembledTranslation[1].trim();
-  }
-
-  const finalTranslation = text.match(/(?:Refine Translation|Final Translation|Translation)\s*(?:\([^)]*\))?\s*\*{0,2}\s*:\s*\*{0,2}\s*["“']?([\s\S]*?)(?=\n?\s*(?:Check accuracy|Double-check|Ready|$))/i);
-  if (finalTranslation) {
-    text = finalTranslation[1].trim();
-  }
-
-  const reasoningPattern = /Here's\s+a\s+thinking\s+process|Draft Translation|Mental Draft|Mental Refinement|Final check|Self-Correction|Output Generation|All constraints met|Double-check constraints|One minor adjustment|Ready[.!]?✅?|Proceed[s]?\.?✅|Matches request exactly/i;
-  if (reasoningPattern.test(text)) {
-    const labels = [...text.matchAll(/(?:Final|Output|Translation|Text)\s*:/gi)];
-    if (labels.length) {
-      text = text.slice(labels[labels.length - 1].index + labels[labels.length - 1][0].length);
-    } else {
-      text = text.replace(/^.*?(?:Here's\s+a\s+thinking\s+process\s*:)/is, '');
-    }
-    text = text.split(/\b(?:Matches request exactly|All constraints met|Output matches|Self-Correction|Double-check constraints|One minor adjustment|Ready[.!]?✅?|Proceed[s]?\.?✅)\b/i)[0];
-  }
-
-  text = text.replace(/^\s*(?:Final|Output|Translation|Text)\s*:\s*/i, '');
-  text = text.replace(/^\s*[*_"“']+|[*_"”']+\s*$/g, '');
-  text = text.replace(/\[.*?\]/g, '');
-  text = text.replace(/\(Note:.*?\)/gi, '');
-  text = text.replace(/<[^>]*>/g, '');
-  text = text.replace(/\s+/g, ' ').trim();
-  return text;
-}
-
 function getGroqModelCandidates(requestedModel) {
   const normalized = String(requestedModel || '').trim();
   const placeholderValues = ['replace_with_supported_model', 'REPLACE_WITH_SUPPORTED_MODEL'];
@@ -491,74 +554,6 @@ function getGroqModelCandidates(requestedModel) {
   }
 
   return [...new Set(candidates)];
-}
-
-const TRANSLATION_LANGUAGE_CODES = new Set(['es', 'fr', 'de', 'it', 'pt', 'ru', 'zh', 'sw', 'rw']);
-const introductionJobs = new Set();
-const INTRODUCTION_PROMPT_VERSION = 10;
-
-function cleanIntroductionText(rawText) {
-  let intro = String(rawText || '')
-    .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, '')
-    .replace(/```(?:text|markdown)?/gi, '')
-    .replace(/```/g, '')
-    .replace(/^\s*(?:Introduction|INTRODUCTION|Final answer|FINAL ANSWER)\s*:\s*/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const draftMarkers = /\b(?:mental draft|draft translation|evaluate constraints|book title\s*:|opening pages\s*:|let'?s refine|combine(?:d)?\s*:|check accuracy|double-check|response must|system prompt|as an ai)\b|^[-*]\s|->/i;
-  const quoteCount = (intro.match(/["“”]/g) || []).length;
-  if (!intro || intro.length > 500 || draftMarkers.test(intro) || quoteCount % 2 !== 0) return '';
-  return intro;
-}
-
-function getBookIdFromBuffer(buffer) {
-  return crypto.createHash('sha256').update(buffer).digest('hex');
-}
-
-function removeBookBoilerplate(text) {
-  return String(text || '')
-    .replace(/Download free eBooks?[^.?!]*(?:[.?!]|$)/gi, '')
-    .replace(/Subscribe to (?:our|the) free eBooks? blog[^.?!]*(?:[.?!]|$)/gi, '')
-    .replace(/(?:free eBooks? blog|email newsletter|newsletter via email)[^.?!]*(?:[.?!]|$)/gi, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-async function extractIntroductionSource(buffer) {
-  const parser = new PDFParse({ data: buffer });
-  try {
-    const result = await parser.getText({ first: 6, itemJoiner: ' ' });
-    const info = await parser.getInfo();
-    return {
-      text: removeBookBoilerplate((result.pages || []).map(page => page.text || '').join('\n\n')),
-      title: info.info?.Title || '',
-      author: info.info?.Author || ''
-    };
-  } finally {
-    await parser.destroy();
-  }
-}
-
-function inferBookIdentity(bookTitle, sourceText) {
-  const text = String(sourceText || '').replace(/\s+/g, ' ').trim();
-  const authorMatch = text.match(/(?:written|著|by|author(?:\s+is)?|translated\s+by)\s*[:,-]?\s+([A-Z][A-Za-zÀ-ÿ' .-]{2,80})/i);
-  const author = authorMatch?.[1]?.replace(/\s+(?:and|with|from)\s+.*$/i, '').trim() || '';
-  return { title: String(bookTitle || '').replace(/[_-]+/g, ' ').trim(), author };
-}
-
-function inferBookFocus(sourceText) {
-  const text = String(sourceText || '').toLowerCase();
-  const signals = [
-    ['relationships and belonging', /love|marriage|family|friend|home|belong/],
-    ['power and social pressure', /power|class|politic|law|authority|society/],
-    ['conflict and survival', /war|battle|soldier|violence|enemy|survive/],
-    ['faith and spiritual meaning', /faith|god|religion|prayer|church|soul/],
-    ['ambition and material life', /work|money|wealth|business|success|poverty/],
-    ['identity and inner life', /identity|memory|dream|fear|lonely|shame|mind/],
-    ['loss and transformation', /death|loss|grief|change|aging|freedom|guilt/]
-  ];
-  const matches = signals.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
-  return matches.slice(0, 3).join(', ') || 'the ideas, relationships, setting, and tensions clearly present in the opening pages';
 }
 
 async function researchBookOnline(title, author) {
@@ -639,150 +634,6 @@ app.get('/api/book-research', async (req, res) => {
   });
 });
 
-function getIntroductionPath(bookId) {
-  const safeBookId = String(bookId || '').replace(/[^a-f0-9]/gi, '').toLowerCase();
-  return safeBookId ? path.join(introductionsDir, `${safeBookId}.json`) : null;
-}
-
-async function generateAndSaveIntroduction({ bookId, bookTitle, bookAuthor = '', sourceText }) {
-  const outputPath = getIntroductionPath(bookId);
-  if (!outputPath || !sourceText?.trim() || !getGroqApiKeys().length) return;
-
-  try {
-    const inferredIdentity = inferBookIdentity(bookTitle, sourceText);
-    const bookFocus = inferBookFocus(sourceText);
-    const identity = {
-      title: inferredIdentity.title,
-      author: bookAuthor || inferredIdentity.author
-    };
-    const onlineResearch = await researchBookOnline(identity.title, identity.author);
-    const researchContext = onlineResearch
-      ? `Reliable online research match:\n${JSON.stringify(onlineResearch)}`
-      : 'No reliable online match was found using the title and author. Use only the six supplied pages.';
-
-    const response = await fetch(GROQ_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${getCurrentGroqApiKey()}`
-      },
-      body: JSON.stringify({
-        model: getGroqModelCandidates(process.env.GROQ_MODEL)[0],
-        messages: [
-          {
-            role: 'system',
-            content: `Write only a polished, professional spoken introduction for this specific literary audiobook. Use 3 or 4 concise, well-formed sentences in a calm, confident, human narrator voice. The opening pages point toward these possible areas of attention: ${bookFocus}. Test those possibilities against the supplied text and make the introduction distinctive to this book rather than reusable for another book. Establish the book identity when supported, then explain its central purpose, deeper message, lasting significance, and the value it offers the reader. Tell the listener what kind of understanding or reflection they may gain. Do not list themes, retell the six pages, quote the book, or make unsupported claims. Combine reliable online research with the six supplied opening pages when a title-and-author match is provided; otherwise rely entirely on the six pages. Do not mention research, pages, instructions, or labels.`
-          },
-          {
-            role: 'user',
-            content: `Book title: ${identity.title || 'this book'}\nAuthor identified from the title/opening pages: ${identity.author || 'unknown'}\n\n${researchContext}\n\nSix opening pages (the complete text available for page analysis):\n${sourceText.slice(0, 14000)}\n\nWrite a professional introduction centered on the book's purpose, central message, deeper value, significance, and reader takeaway. Capture its essence rather than summarizing or listing the pages.`
-          }
-        ],
-        temperature: 0.4,
-        max_tokens: 180,
-        reasoning_effort: 'none'
-      })
-    });
-    if (!response.ok) throw new Error(`Groq introduction failed: ${response.status}`);
-
-    const result = await response.json();
-    const intro = cleanIntroductionText(result.choices?.[0]?.message?.content || '');
-    if (!intro) throw new Error('Groq returned an invalid introduction');
-
-    fs.writeFileSync(outputPath, JSON.stringify({
-      book_id: bookId,
-      language: 'en',
-      intro,
-      pages_used: [1, 2, 3, 4, 5, 6],
-      online_research: onlineResearch?.source || null,
-      prompt_version: INTRODUCTION_PROMPT_VERSION,
-      created_at: new Date().toISOString()
-    }, null, 2));
-    console.log(`✅ Saved book introduction: ${bookId}`);
-  } catch (error) {
-    console.warn(`⚠️ Introduction generation failed for ${bookId}:`, error.message);
-  }
-}
-
-async function queueIntroductionForPdf(buffer, bookTitle) {
-  const bookId = getBookIdFromBuffer(buffer);
-  const outputPath = getIntroductionPath(bookId);
-  let isCurrent = false;
-  if (outputPath && fs.existsSync(outputPath)) {
-    try {
-      isCurrent = JSON.parse(fs.readFileSync(outputPath, 'utf8')).prompt_version === INTRODUCTION_PROMPT_VERSION;
-    } catch (_) {}
-  }
-  if (!outputPath || isCurrent || introductionJobs.has(bookId)) return bookId;
-
-  introductionJobs.add(bookId);
-  try {
-    const extracted = await extractIntroductionSource(buffer);
-    if (extracted?.text) {
-      await generateAndSaveIntroduction({
-        bookId,
-        bookTitle: extracted.title || bookTitle,
-        bookAuthor: extracted.author,
-        sourceText: extracted.text
-      });
-    }
-  } catch (error) {
-    console.warn(`⚠️ Could not extract introduction source for ${bookId}:`, error.message);
-  } finally {
-    introductionJobs.delete(bookId);
-  }
-  return bookId;
-}
-
-app.get('/api/introductions/:bookId', (req, res) => {
-  const introductionPath = getIntroductionPath(req.params.bookId);
-  if (!introductionPath || !fs.existsSync(introductionPath)) {
-    return res.status(404).json({ error: 'Introduction not found' });
-  }
-  try {
-    const introduction = JSON.parse(fs.readFileSync(introductionPath, 'utf8'));
-    if (introduction.prompt_version !== INTRODUCTION_PROMPT_VERSION) {
-      return res.status(404).json({ error: 'Introduction requires regeneration' });
-    }
-    return res.json(introduction);
-  } catch (error) {
-    return res.status(500).json({ error: 'Introduction cache is invalid' });
-  }
-});
-
-app.post('/api/introductions', express.json({ limit: '100kb' }), (req, res) => {
-  const { book_id: bookId, book_title: bookTitle, source_text: sourceText } = req.body || {};
-  const introductionPath = getIntroductionPath(bookId);
-  if (!introductionPath || !sourceText?.trim()) {
-    return res.status(400).json({ error: 'book_id and source_text are required' });
-  }
-  if (fs.existsSync(introductionPath)) {
-    return res.json({ status: 'ready', book_id: bookId });
-  }
-  generateAndSaveIntroduction({ bookId, bookTitle, sourceText });
-  return res.status(202).json({ status: 'processing', book_id: bookId });
-});
-
-async function tryLibreTranslate(text, targetLanguage) {
-  const target = String(targetLanguage || '').toLowerCase().split(/[-_]/)[0];
-  if (!TRANSLATION_LANGUAGE_CODES.has(target)) return null;
-
-  try {
-    const response = await fetch('https://libretranslate.com/translate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: text, source: 'en', target, format: 'text' })
-    });
-    if (!response.ok) return null;
-    const result = await response.json();
-    const translated = String(result.translatedText || '').trim();
-    return translated || null;
-  } catch (error) {
-    console.warn('LibreTranslate fallback unavailable:', error.message);
-    return null;
-  }
-}
-
 app.post('/api/groq', async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   if (!Array.isArray(body.messages) || !body.messages.length) {
@@ -799,35 +650,77 @@ app.post('/api/groq', async (req, res) => {
   if (hasImages && !process.env.NVIDIA_API_KEY) {
     return res.status(503).json({ error: 'Image questions require NVIDIA_API_KEY to be configured on the server.' });
   }
+  let nvidiaAttempted = false;
   if (useNvidia && process.env.NVIDIA_API_KEY) {
+    let upstreamRequest;
+    nvidiaAttempted = true;
     try {
-      const result = await requestNvidiaChat(body);
-      if (result.status < 400 || hasImages) {
-        return res.status(result.status).type(result.contentType).send(result.text);
+      upstreamRequest = await requestNvidiaChat(body);
+      const { response } = upstreamRequest;
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.warn(`NVIDIA request returned HTTP ${response.status}; trying Groq fallback.`);
+        if (hasImages) {
+          if (body.allow_groq_vision_fallback === true && await tryGroqVision(body, res)) return;
+          return res.status(response.status)
+            .type(response.headers.get('content-type') || 'application/json')
+            .send(errorText);
+        }
+      } else if (await pipeSseResponse(response, res, { requireContent: true })) {
+        return;
+      } else {
+        console.warn('NVIDIA returned a successful response with no answer content; trying Groq fallback.');
+        if (hasImages) {
+          if (body.allow_groq_vision_fallback === true && await tryGroqVision(body, res)) return;
+          return res.status(502).json({ error: 'The NVIDIA vision service returned an empty answer.' });
+        }
       }
-      console.warn(`NVIDIA text request returned HTTP ${result.status}; trying Groq fallback.`);
     } catch (error) {
       console.warn(`NVIDIA text request failed; trying Groq fallback: ${error.message}`);
       if (hasImages) {
+        if (res.headersSent) return;
         return res.status(502).json({ error: 'The image analysis service is unavailable. Please try again later.' });
+      }
+      if (res.headersSent) {
+        if (!res.destroyed) {
+          res.write(`event: error\ndata: ${JSON.stringify({ error: 'The AI response was interrupted. Please try again.' })}\n\n`);
+          res.end();
+        }
+        return;
+      }
+    } finally {
+      if (upstreamRequest) {
+        clearTimeout(upstreamRequest.timeoutId);
+        upstreamRequest.release?.();
       }
     }
   }
 
   const apiKeys = getGroqApiKeys();
-  if (!apiKeys.length) return res.status(500).json({ error: 'No GROQ_API_KEY configured on server' });
+  if (!apiKeys.length) {
+    if (!nvidiaAttempted && await tryNvidiaChatFallback(body, res)) return;
+    const status = nvidiaAttempted || process.env.NVIDIA_API_KEY ? 503 : 500;
+    const error = status === 503
+      ? 'The configured AI provider is unavailable and no Groq fallback key is configured.'
+      : 'No GROQ_API_KEY configured on server';
+    return res.status(status).json({ error });
+  }
 
   const groqBody = { ...body };
   delete groqBody.taskType;
   const modelCandidates = getGroqModelCandidates(groqBody.model);
   let lastError = null;
   let lastStatus = null;
-  const maxRetries = Math.min(3, modelCandidates.length + 1);
+  let lastResponseBody = '';
+  let lastContentType = 'application/json';
+  let lastRetryAfter = '';
+  const maxRetries = Math.min(3, modelCandidates.length);
   const timeoutMs = 20000;
   let apiKeyAttempts = 0;
   const maxApiKeyAttempts = apiKeys.length;
+  let groqExhausted = false;
 
-  while (apiKeyAttempts < maxApiKeyAttempts) {
+  while (apiKeyAttempts < maxApiKeyAttempts && !groqExhausted) {
     apiKeyAttempts++;
     const currentApiKey = getCurrentGroqApiKey();
     const modelCandidatesCopy = [...modelCandidates];
@@ -839,46 +732,75 @@ app.post('/api/groq', async (req, res) => {
       if (!currentModel) break;
 
       const payload = { ...groqBody, model: currentModel };
+      if (/^openai\/gpt-oss-(20b|120b)$/i.test(currentModel)) {
+        payload.reasoning_effort ??= 'low';
+        if (payload.reasoning_format === undefined && payload.include_reasoning === undefined) {
+          payload.reasoning_format = 'hidden';
+        }
+        if (payload.max_completion_tokens === undefined && payload.max_tokens !== undefined) {
+          payload.max_completion_tokens = payload.max_tokens;
+          delete payload.max_tokens;
+        }
+      }
 
       try {
         console.log(`📤 Proxying to Groq (attempt ${attempt}/${maxRetries}): model=${currentModel}, messages=${payload.messages?.length || 0}`);
 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-        const resp = await fetch(GROQ_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${currentApiKey}`
-          },
-          body: JSON.stringify(payload),
-          signal: controller.signal
-        });
-
-        clearTimeout(timeoutId);
+        let resp;
+        let text;
+        try {
+          resp = await fetch(GROQ_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${currentApiKey}`
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          text = await resp.text();
+        } finally {
+          clearTimeout(timeoutId);
+        }
         console.log(`📥 Groq response: ${resp.status}`);
 
         const contentType = resp.headers.get('content-type') || 'application/json';
-        const text = await resp.text();
 
         if (!resp.ok) {
           lastStatus = resp.status;
+          lastResponseBody = text;
+          lastContentType = contentType;
+          lastRetryAfter = resp.headers.get('retry-after') || '';
           const errorText = text.substring(0, 200);
           console.error(`❌ Groq error (${resp.status}):`, errorText);
 
-          // If rate limited (429), switch to backup API key
           if (resp.status === 429 && apiKeyAttempts < maxApiKeyAttempts) {
             console.warn(`⚠️ Rate limited (429). Rotating to backup API key...`);
             rotateGroqApiKey();
-            break; // Break inner loop, try again with backup key
+            break;
           }
 
-          // If bad request or not found with more models available, try next model
           if ((resp.status === 400 || resp.status === 404) && modelCandidatesCopy.length > 0) {
             console.warn(`🔁 Retrying with Groq fallback model: ${modelCandidatesCopy[0]}`);
             continue;
           }
+          if (resp.status === 429 || resp.status >= 500) {
+            groqExhausted = true;
+            break;
+          }
+          return res.status(resp.status).type(contentType).send(text);
+        }
+
+        if (!hasAssistantContent(contentType, text)) {
+          lastStatus = 502;
+          lastContentType = 'application/json';
+          lastResponseBody = JSON.stringify({ error: 'Groq returned an empty answer.' });
+          console.warn(`Groq model ${currentModel} returned a successful response with no answer content.`);
+          if (modelCandidatesCopy.length > 0) continue;
+          groqExhausted = true;
+          break;
         }
 
         res.status(resp.status).type(contentType).send(text);
@@ -886,6 +808,9 @@ app.post('/api/groq', async (req, res) => {
 
       } catch (err) {
         lastError = err;
+        lastStatus = 502;
+        lastResponseBody = '';
+        lastContentType = 'application/json';
         console.error(`⚠️ Attempt ${attempt} failed:`, err.message);
 
         if (attempt < maxRetries && modelCandidatesCopy.length > 0) {
@@ -897,15 +822,29 @@ app.post('/api/groq', async (req, res) => {
     }
   }
 
+  if (!nvidiaAttempted && await tryNvidiaChatFallback(body, res)) return;
+  if (res.destroyed || res.headersSent) return;
+
   console.error('💥 Groq proxy failed after all retries and API key rotations');
-  res.status(lastStatus || 502).json({
-    error: 'Unable to reach Groq API',
-    details: lastError?.message || 'All API keys exhausted or rate limited'
+  if (lastStatus === 429) {
+    if (lastRetryAfter) res.set('Retry-After', lastRetryAfter);
+    return res.status(429).json({
+      error: 'The AI service is rate limited. Please try again shortly.',
+      details: lastError?.message || 'All configured Groq API keys are currently rate limited.'
+    });
+  }
+  if (lastResponseBody) {
+    return res.status(lastStatus || 502).type(lastContentType).send(lastResponseBody);
+  }
+  return res.status(lastStatus || 502).json({
+    error: lastStatus === 502 && !lastError
+      ? 'The AI providers returned no answer. Please try again.'
+      : 'Unable to reach the AI service.',
+    details: lastError?.message || 'All configured providers failed or returned an empty answer.'
   });
 });
 
-// ElevenLabs TTS API endpoint (proxied with retry and chunked response)
-const ELEVENLABS_URL_TEMPLATE = 'https://api.elevenlabs.io/v1/text-to-speech/{voice_id}';
+// ElevenLabs is the default TTS provider; local Piper is the fallback unless Piper is explicitly preferred.
 const LOCAL_TTS_URL = process.env.LOCAL_TTS_URL
   || ((process.env.PIPER_HOSTPORT || (process.env.PIPER_HOST
     ? `${process.env.PIPER_HOST}:${process.env.PIPER_PORT || '10000'}`
@@ -913,7 +852,6 @@ const LOCAL_TTS_URL = process.env.LOCAL_TTS_URL
     ? `http://${process.env.PIPER_HOSTPORT || `${process.env.PIPER_HOST}:${process.env.PIPER_PORT || '10000'}`}/api/tts`
     : '');
 const DEFAULT_LOCAL_SAMPLE_PATH = process.env.LOCAL_TTS_VOICE_SAMPLE || '';
-const LOCAL_TTS_SAMPLE_PATH = DEFAULT_LOCAL_SAMPLE_PATH;
 
 async function tryLocalTtsFallback({ text, language = 'en-US' }) {
   const localUrl = LOCAL_TTS_URL || 'http://localhost:8000/api/tts';
@@ -962,11 +900,27 @@ async function tryLocalTtsFallback({ text, language = 'en-US' }) {
 }
 
 app.post('/api/tts', async (req, res) => {
-  const apiKey = process.env.ELEVENLABS_API_KEY;
-  const ttsProvider = String(process.env.TTS_PROVIDER || 'piper').toLowerCase();
+  const apiKey = process.env.ELEVENLABS_API;
+  const {
+    text,
+    voice_id,
+    language = 'en-US',
+    provider
+  } = req.body;
+  const requestedProvider = String(provider || '').toLowerCase();
+  const ttsProvider = requestedProvider === 'elevenlabs'
+    ? 'elevenlabs'
+    : String(process.env.TTS_PROVIDER || 'elevenlabs').toLowerCase();
   const isElevenLabsPaused = !apiKey || String(apiKey).trim() === '' || String(apiKey).toLowerCase() === 'paused';
-  const { text, voice_id, language = 'en-US' } = req.body;
   if (!text) return res.status(400).json({ error: 'text is required' });
+
+  if (provider === 'piper') {
+    const localAudio = await tryLocalTtsFallback({ text, language });
+    if (!localAudio) return res.status(503).json({ error: 'Piper TTS is unavailable' });
+    res.setHeader('Content-Type', localAudio.contentType || 'audio/wav');
+    res.send(localAudio.audioBuffer);
+    return;
+  }
 
   if (ttsProvider === 'piper' || ttsProvider === 'local') {
     const localAudio = await tryLocalTtsFallback({ text, language });
@@ -979,41 +933,37 @@ app.post('/api/tts', async (req, res) => {
   }
 
   if (isElevenLabsPaused) {
-    console.warn('⚠️ ELEVENLABS_API_KEY paused/blank; using local TTS fallback.');
+    console.warn('⚠️ ELEVENLABS_API paused/blank; using local TTS fallback.');
     const fallbackAudio = await tryLocalTtsFallback({ text, language });
     if (fallbackAudio) {
       res.setHeader('Content-Type', fallbackAudio.contentType || 'audio/wav');
       res.send(fallbackAudio.audioBuffer);
       return;
     }
-    return res.status(500).json({ error: 'ElevenLabs is paused and local TTS fallback unavailable' });
+    return res.status(503).json({ error: 'ElevenLabs is paused and local TTS fallback unavailable' });
   } else {
     const selectedVoiceId = voice_id || process.env.ELEVENLABS_VOICE_ID || 'EXAVITQu4vr4xnSDxMaL';
-    const url = ELEVENLABS_URL_TEMPLATE.replace('{voice_id}', selectedVoiceId);
-    const payload = {
+    const request = createElevenLabsTtsRequest({
       text,
-      model_id: process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2',
-      voice_settings: {
-        stability: 0.5,
-        similarity_boost: 0.75
-      }
-    };
+      voiceId: selectedVoiceId,
+      modelId: process.env.ELEVENLABS_MODEL_ID || 'eleven_multilingual_v2'
+    });
 
     let lastError = null;
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        console.log(`🔊 TTS (${voice_id}) attempt ${attempt}/2: "${text.slice(0, 50)}..."`);
+        console.log(`🔊 TTS (${selectedVoiceId}) attempt ${attempt}/2: "${text.slice(0, 50)}..."`);
         
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 30000);
         
-        const response = await fetch(url, {
+        const response = await fetch(request.url, {
           method: 'POST',
           headers: {
             'xi-api-key': apiKey,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(request.body),
           signal: controller.signal
         });
 
@@ -1060,222 +1010,43 @@ app.post('/api/tts', async (req, res) => {
     return;
   }
 
-  res.status(500).json({ error: 'ELEVENLABS_API_KEY not set and local TTS fallback unavailable' });
+  res.status(500).json({ error: 'ELEVENLABS_API not set and local TTS fallback unavailable' });
 });
+
+app.get('/api/tts/accent', handleAccentTts);
+app.post('/api/tts/accent', handleAccentTts);
 
 // Translation endpoint
-app.post('/api/translate', async (req, res) => {
-  const apiKeys = getGroqApiKeys();
-  if (!apiKeys.length) return res.status(500).json({ error: 'No GROQ_API_KEY configured on server' });
-
-  const { text, texts, target_language, targetLang } = req.body;
-  const batchTexts = Array.isArray(texts)
-    ? texts.map(item => String(item || '').trim()).filter(Boolean)
-    : null;
-  const resolvedTargetLanguage = (target_language || targetLang || '').trim();
-
-  if (!text && !batchTexts?.length) return res.status(400).json({ error: 'text is required' });
-  if (!resolvedTargetLanguage) return res.status(400).json({ error: 'target language is required' });
-
-  const isBatch = Boolean(batchTexts);
-  const sourceText = isBatch ? batchTexts.join('\n') : text;
-
-  let lastError = null;
-  let lastStatus = null;
-  let retryAfter = null;
-  let apiKeyAttempts = 0;
-  const maxApiKeyAttempts = apiKeys.length;
-
-  while (apiKeyAttempts < maxApiKeyAttempts) {
-    apiKeyAttempts++;
-    const currentApiKey = getCurrentGroqApiKey();
-
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        console.log(`🌐 Translating to ${resolvedTargetLanguage} (attempt ${attempt}/2, API key ${apiKeyAttempts}/${maxApiKeyAttempts}): ${sourceText.slice(0, 50)}...`);
-
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 20000);
-
-        const response = await fetch(GROQ_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${currentApiKey}`
-          },
-          body: JSON.stringify({
-                model: getGroqModelCandidates(process.env.GROQ_MODEL)[0],
-            messages: [
-              {
-                role: 'system',
-                content: isBatch
-                  ? `You are a translation engine. Translate each item into ${resolvedTargetLanguage}. Return ONLY a valid JSON array of ${batchTexts.length} translated strings in the same order. Never reveal analysis, reasoning, drafts, labels, notes, or metadata.`
-                  : `You are a translation engine. Translate into ${resolvedTargetLanguage}. Output only the final translation. Never reveal analysis, reasoning, drafts, labels, notes, or metadata.`
-              },
-              {
-                role: 'user',
-                content: isBatch ? JSON.stringify(batchTexts) : text
-              }
-            ],
-            temperature: 0,
-              max_tokens: 1024
-          }),
-          signal: controller.signal
-        });
-
-        clearTimeout(timeoutId);
-
-        console.log(`🌐 Groq translation response: ${response.status} ${response.statusText}`);
-
-        if (!response.ok) {
-          lastStatus = response.status;
-          const errorText = await response.text();
-          console.error(`🌐 Groq translation error body: ${errorText.slice(0, 300)}`);
-
-          if (response.status === 429) {
-            retryAfter = response.headers.get('retry-after');
-          }
-          
-          // Give the configured backup key a chance after rate limits or rejected credentials.
-          if ((response.status === 401 || response.status === 429) && apiKeyAttempts < maxApiKeyAttempts) {
-            console.warn(`⚠️ Groq returned ${response.status}. Rotating to backup API key...`);
-            rotateGroqApiKey();
-            throw new Error('ROTATE_API_KEY'); // Signal to break inner loop
-          }
-
-          // Retrying the same key immediately only increases Groq's rate-window pressure.
-          if (response.status === 429) {
-            throw new Error(`HTTP 429: ${errorText.slice(0, 200)}`);
-          }
-          
-          throw new Error(`HTTP ${response.status}: ${errorText.slice(0, 200)}`);
-        }
-
-        const result = await response.json();
-        let translated = result.choices?.[0]?.message?.content || '';
-
-        if (!isBatch) {
-          try {
-            const parsed = JSON.parse(translated.replace(/^```json\s*|\s*```$/gi, '').trim());
-            translated = parsed.translation || parsed.translated || '';
-          } catch (_) {
-            // Keep the text for the sanitizer fallback below.
-          }
-        }
-
-        if (isBatch) {
-          let translations;
-          try {
-            const parsed = JSON.parse(translated.replace(/^```json\s*|\s*```$/gi, '').trim());
-            if (Array.isArray(parsed)) translations = parsed.map(item => String(item || '').trim());
-          } catch (_) {
-            translations = null;
-          }
-          if (!translations || translations.length !== batchTexts.length || translations.some(item => !item)) {
-            throw new Error('Groq returned an invalid batch translation');
-          }
-          return res.json({ translations });
-        }
-        
-        // First pass: aggressive cleaning of thinking blocks and metadata
-        translated = sanitizeGroqText(translated);
-        
-        // Second pass: if still contains suspicious patterns, extract just the translation
-          // Keep the complete translation. Selecting a single line can silently
-          // discard sentences when the provider returns wrapped or multi-line text.
-          if (!translated) {
-            throw new Error('Groq returned an empty translation');
-          }
-        
-        return res.json({ translated });
-
-      } catch (err) {
-        // If we need to rotate API key, break inner loop
-        if (err.message === 'ROTATE_API_KEY') {
-          break;
-        }
-        
-        lastError = err;
-        console.error(`⚠️ Translation attempt ${attempt} failed:`, err.message);
-
-        if (attempt < 2) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-        }
-      }
-    }
-  }
-
-  if (lastStatus === 429) {
-    const fallbackTranslation = isBatch ? null : await tryLibreTranslate(text, resolvedTargetLanguage);
-    if (fallbackTranslation) {
-      console.warn(`🌐 Used LibreTranslate fallback for ${resolvedTargetLanguage} after Groq rate limit.`);
-      return res.json({ translated: fallbackTranslation, provider: 'libretranslate' });
-    }
-    res.setHeader('Retry-After', '10');
-    if (retryAfter) res.setHeader('Retry-After', retryAfter);
-  }
-
-  console.error('💥 Translation failed:', lastError?.message);
-  res.status(lastStatus || 502).json({
-    error: lastStatus === 429 ? 'Translation rate limit reached. Please try again shortly.' : 'Translation failed',
-    details: lastError?.message || 'All translation providers are unavailable'
-  });
-});
-
-function isPdfBuffer(buffer) {
-  if (!buffer || buffer.length < 5) return false;
-  return buffer.slice(0, 5).toString('ascii') === '%PDF-';
-}
-
-app.post('/api/upload-book', upload.single('file'), async (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ error: 'No file provided' });
-  }
-
-  const fileName = req.file.originalname || 'document.pdf';
-  const isPdfByName = /\.pdf$/i.test(fileName);
-  const isPdfByContent = isPdfBuffer(req.file.buffer);
-  if (!isPdfByName && !isPdfByContent) {
-    return res.status(400).json({ error: 'Only PDF files are allowed' });
-  }
-  const safeBaseName = fileName
-    .replace(/\.pdf$/i, '')
-    .replace(/[^a-zA-Z0-9-_]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'book';
-
-  console.log(`📚 Saving book locally: ${fileName}`);
-
-  try {
-    const localName = `${Date.now()}-${fileName}`;
-    const localPath = path.join(uploadsDir, localName);
-    fs.writeFileSync(localPath, req.file.buffer);
-    console.log(`💾 Book saved locally: ${localName}`);
-
-    const bookId = getBookIdFromBuffer(req.file.buffer);
-    void queueIntroductionForPdf(req.file.buffer, fileName);
-
-    return res.json({
-      secure_url: `/api/files/${encodeURIComponent(localName)}`,
-      public_id: safeBaseName,
-      book_id: bookId,
-      resource_type: 'local',
-      local_url: `/api/files/${encodeURIComponent(localName)}`
-    });
-  } catch (err) {
-    console.error('❌ Upload error:', err);
-    return res.status(500).json({ error: 'Upload failed', details: err.message });
-  }
-});
-
-app.use('/api/files', express.static(uploadsDir));
+app.use('/api/files', express.static(localBooksDir));
 
 const PORT = process.env.PORT || 3000;
+
+app.get('/indx.html', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const query = req.originalUrl.includes('?')
+    ? req.originalUrl.slice(req.originalUrl.indexOf('?'))
+    : '';
+  const target = req.query.embeddedReader === '1'
+    ? `/book-reader.html${query}`
+    : `/practice.html${req.query.library === '1' ? '?library=1' : ''}`;
+  res.redirect(302, target);
+});
+
+app.get('/favicon.ico', (_req, res) => {
+  res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="12" fill="#244b42"/>
+  <path d="M18 15h19c7 0 12 5 12 12v22H30c-7 0-12-5-12-12V15z" fill="#fff"/>
+  <path d="M24 15v34M31 24h11M31 31h11" fill="none" stroke="#244b42" stroke-width="3"/>
+</svg>`);
+});
 
 // Serve static frontend files from project root
 app.use(express.static(path.join(__dirname)));
 
 // Route the old reader URL into the unified learning app. The standalone reader
-// remains available at /indx.html when a learner opens a selected book.
+// remains available at /book-reader.html when a learner opens a selected book.
 app.get('/reader', (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.redirect(302, '/');
@@ -1291,21 +1062,10 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
-// Environment debug (returns whether GROQ API key is loaded; value masked)
-app.get('/api/env', (req, res) => {
-  const key = process.env.GROQ_API_KEY || '';
-  const nvidiaKey = process.env.NVIDIA_API_KEY || '';
-  res.json({ 
-    groq_key_set: !!key,
-    nvidia_key_set: !!nvidiaKey,
-    cloudinary_configured: false
-  });
-});
-
 // ===== LOCAL BOOKS LIST =====
 function getLocalBooks() {
   try {
-    return fs.readdirSync(uploadsDir, { withFileTypes: true })
+    return fs.readdirSync(localBooksDir, { withFileTypes: true })
       .filter((entry) => entry.isFile() && /\.pdf$/i.test(entry.name))
       .map((entry) => ({
         title: entry.name.replace(/^\d+-/, '').replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ') || 'Untitled',
@@ -1331,16 +1091,18 @@ function decodeXmlText(value) {
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
 }
 
-let standardEbooksCatalogCache = { expiresAt: 0, books: [] };
+let standardEbooksCatalogCache = { expiresAt: 0, books: [], loading: false };
 let gutenbergCatalogCache = { expiresAt: 0, books: [] };
+let standardEbooksCatalogLoad = null;
+let gutenbergCatalogLoad = null;
 
-async function fetchPublicCatalog(url, options = {}, attempts = 3) {
+async function fetchPublicCatalog(url, options = {}, attempts = 3, timeoutMs = 20000) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const response = await fetch(url, {
         ...options,
-        signal: AbortSignal.timeout(20000)
+        signal: AbortSignal.timeout(timeoutMs)
       });
       if (response.ok || (response.status < 500 && response.status !== 429)) return response;
       lastError = new Error(`Catalog returned ${response.status}`);
@@ -1397,30 +1159,18 @@ function getBookCategories(title, tags = [], source = '') {
 }
 
 async function getStandardEbooksBooks() {
-  if (standardEbooksCatalogCache.expiresAt > Date.now()) return standardEbooksCatalogCache.books;
-
-  const firstPageResponse = await fetchPublicCatalog('https://standardebooks.org/ebooks?per-page=48&page=1', {
-    headers: { 'User-Agent': 'BookReader/1.0 (public catalog)' }
-  });
-  if (!firstPageResponse.ok) throw new Error(`Standard Ebooks returned ${firstPageResponse.status}`);
-  const firstPage = await firstPageResponse.text();
-  const pageNumbers = [...firstPage.matchAll(/\/ebooks\?[^"']*page=(\d+)/g)].map(match => Number(match[1]));
-  const lastPage = Math.min(32, Math.max(1, ...pageNumbers));
-  const pages = [firstPage];
-
-  if (lastPage > 1) {
-    for (let pageNumber = 2; pageNumber <= lastPage; pageNumber += 4) {
-      const responses = await Promise.all(Array.from({ length: Math.min(4, lastPage - pageNumber + 1) }, (_, index) =>
-        fetchPublicCatalog(`https://standardebooks.org/ebooks?per-page=48&page=${pageNumber + index}`, {
-          headers: { 'User-Agent': 'BookReader/1.0 (public catalog)' }
-        })
-      ));
-      for (const response of responses) {
-        if (response.ok) pages.push(await response.text());
-      }
-    }
+  if (standardEbooksCatalogCache.loading || standardEbooksCatalogCache.expiresAt > Date.now()) {
+    return standardEbooksCatalogCache.books;
   }
+  if (!standardEbooksCatalogLoad) {
+    standardEbooksCatalogLoad = loadStandardEbooksBooks().finally(() => {
+      standardEbooksCatalogLoad = null;
+    });
+  }
+  return standardEbooksCatalogLoad;
+}
 
+function parseStandardEbooksBooks(pages) {
   const books = pages.flatMap(page => [...page.matchAll(/<li[^>]+typeof="schema:Book"[\s\S]*?<\/li>/g)].map(match => {
     const card = match[0];
     const pathName = card.match(/about="(\/ebooks\/[^"]+)"/)?.[1] || '';
@@ -1440,23 +1190,83 @@ async function getStandardEbooksBooks() {
     };
   }).filter(Boolean));
 
-  const uniqueBooks = [...new Map(books.map(book => [book.source_url, book])).values()];
-  standardEbooksCatalogCache = { expiresAt: Date.now() + 15 * 60 * 1000, books: uniqueBooks };
+  return [...new Map(books.map(book => [book.source_url, book])).values()];
+}
+
+async function loadRemainingStandardEbooksBooks(firstPage, lastPage) {
+  const pages = [firstPage];
+  for (let pageNumber = 2; pageNumber <= lastPage; pageNumber += 8) {
+    const responses = await Promise.all(Array.from({ length: Math.min(8, lastPage - pageNumber + 1) }, (_, index) =>
+      fetchPublicCatalog(`https://standardebooks.org/ebooks?per-page=48&page=${pageNumber + index}`, {
+        headers: { 'User-Agent': 'BookReader/1.0 (public catalog)' }
+      }, 1, 8000).catch(error => {
+        console.warn(`⚠️ Standard Ebooks page ${pageNumber + index} unavailable:`, error.message);
+        return null;
+      })
+    ));
+    for (const response of responses) {
+      if (response?.ok) pages.push(await response.text());
+    }
+  }
+
+  const uniqueBooks = parseStandardEbooksBooks(pages);
+  standardEbooksCatalogCache = { expiresAt: Date.now() + 15 * 60 * 1000, books: uniqueBooks, loading: false };
   console.log(`📚 Loaded ${uniqueBooks.length} books from Standard Ebooks`);
-  return uniqueBooks;
+}
+
+async function loadStandardEbooksBooks() {
+  const firstPageResponse = await fetchPublicCatalog('https://standardebooks.org/ebooks?per-page=48&page=1', {
+    headers: { 'User-Agent': 'BookReader/1.0 (public catalog)' }
+  }, 2, 8000);
+  if (!firstPageResponse.ok) throw new Error(`Standard Ebooks returned ${firstPageResponse.status}`);
+  const firstPage = await firstPageResponse.text();
+  const pageNumbers = [...firstPage.matchAll(/\/ebooks\?[^"']*page=(\d+)/g)].map(match => Number(match[1]));
+  const lastPage = Math.min(32, Math.max(1, ...pageNumbers));
+  const firstPageBooks = parseStandardEbooksBooks([firstPage]);
+
+  if (lastPage > 1) {
+    standardEbooksCatalogCache = { expiresAt: 0, books: firstPageBooks, loading: true };
+    void loadRemainingStandardEbooksBooks(firstPage, lastPage).catch(error => {
+      standardEbooksCatalogCache = {
+        expiresAt: Date.now() + 60 * 1000,
+        books: firstPageBooks,
+        loading: false
+      };
+      console.warn('⚠️ Standard Ebooks background catalog load incomplete:', error.message);
+    });
+    return firstPageBooks;
+  }
+
+  standardEbooksCatalogCache = { expiresAt: Date.now() + 15 * 60 * 1000, books: firstPageBooks, loading: false };
+  console.log(`📚 Loaded ${firstPageBooks.length} books from Standard Ebooks`);
+  return firstPageBooks;
 }
 
 async function getGutenbergBooks() {
   if (gutenbergCatalogCache.expiresAt > Date.now()) return gutenbergCatalogCache.books;
+  if (!gutenbergCatalogLoad) {
+    gutenbergCatalogLoad = loadGutenbergBooks().finally(() => {
+      gutenbergCatalogLoad = null;
+    });
+  }
+  return gutenbergCatalogLoad;
+}
 
+async function loadGutenbergBooks() {
   const responses = await Promise.all([1, 2, 3].map(page =>
     fetchPublicCatalog(`https://gutendex.com/books/?page=${page}`, {
       headers: { 'User-Agent': 'BookReader/1.0 (public catalog)' }
+    }, 1, 8000).catch(error => {
+      console.warn(`⚠️ Project Gutenberg page ${page} unavailable:`, error.message);
+      return null;
     })
   ));
+  if (!responses.some(response => response?.ok)) {
+    throw new Error('Project Gutenberg catalog is unavailable');
+  }
   const books = [];
   for (const response of responses) {
-    if (!response.ok) continue;
+    if (!response?.ok) continue;
     const data = await response.json();
     for (const book of data.results || []) {
       const textUrl = book.formats?.['text/plain; charset=utf-8'] || book.formats?.['text/plain'];
@@ -1484,59 +1294,105 @@ async function getGutenbergBooks() {
 }
 
 async function getExternalBooks() {
-  const [standardEbooks, gutenberg] = await Promise.all([
-    getStandardEbooksBooks().catch(error => {
-      console.warn('⚠️ Standard Ebooks unavailable:', error.message);
-      return [];
-    }),
-    getGutenbergBooks().catch(error => {
-      console.warn('⚠️ Project Gutenberg unavailable:', error.message);
-      return [];
-    })
-  ]);
-  return [...standardEbooks, ...gutenberg];
+  const gutenbergPromise = getGutenbergBooks().catch(error => {
+    console.warn('⚠️ Project Gutenberg unavailable:', error.message);
+    return [];
+  });
+  const standardEbooks = await getStandardEbooksBooks().catch(error => {
+    console.warn('⚠️ Standard Ebooks unavailable:', error.message);
+    return [];
+  });
+  const gutenberg = gutenbergCatalogCache.expiresAt > Date.now()
+    ? gutenbergCatalogCache.books
+    : [];
+  void gutenbergPromise;
+  return {
+    books: [...standardEbooks, ...gutenberg],
+    loading: standardEbooksCatalogCache.loading
+      || standardEbooksCatalogCache.expiresAt <= Date.now()
+      || gutenbergCatalogCache.expiresAt <= Date.now()
+  };
 }
 
 app.get('/api/cloudinary-books', async (req, res) => {
   if (req.query.includeCatalog === 'false') {
     return res.json({ books: getLocalBooks(), loading: false });
   }
-  const externalBooks = await getExternalBooks();
-  res.json({ books: [...externalBooks, ...getLocalBooks()] });
+  const external = await getExternalBooks();
+  res.json({ ...external, books: [...external.books, ...getLocalBooks()] });
 });
 
 app.get('/api/public-books', async (_req, res) => {
-  const books = await getExternalBooks();
-  res.json({ books });
+  const external = await getExternalBooks();
+  res.json({ books: external.books });
 });
 
-app.get('/api/standardebooks-file', async (req, res) => {
+app.get('/api/book-cover', async (req, res) => {
+  const rawUrl = typeof req.query.url === 'string' ? req.query.url : '';
+  let coverUrl;
   try {
-    const targetUrl = new URL(String(req.query.url || ''));
-    if (targetUrl.protocol !== 'https:' || targetUrl.hostname !== 'standardebooks.org') {
-      return res.status(400).json({ error: 'Only Standard Ebooks URLs are allowed' });
-    }
-    const response = await fetch(targetUrl, { headers: { 'User-Agent': 'BookReader/1.0' } });
-    if (!response.ok) return res.status(response.status).json({ error: `Standard Ebooks returned ${response.status}` });
-    res.type('application/xhtml+xml').send(await response.text());
+    coverUrl = new URL(rawUrl);
+  } catch {
+    return res.status(400).json({ error: 'A valid cover URL is required.' });
+  }
+
+  if (coverUrl.protocol !== 'https:' || ![
+    'standardebooks.org',
+    'www.gutenberg.org',
+    'gutendex.com'
+  ].includes(coverUrl.hostname)) {
+    return res.status(400).json({ error: 'Cover host is not allowed.' });
+  }
+
+  try {
+    const response = await fetch(coverUrl, {
+      headers: {
+        'User-Agent': 'BookReader/1.0 (book cover)',
+        'Cache-Control': 'no-cache'
+      }
+    });
+    if (!response.ok) return res.status(404).json({ error: 'Cover not found.' });
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.startsWith('image/')) return res.status(404).json({ error: 'Cover not available.' });
+    res.set('Cache-Control', 'no-store');
+    res.set('Content-Type', contentType);
+    res.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
-    res.status(502).json({ error: 'Unable to fetch Standard Ebooks text', details: error.message });
+    console.warn('Cover proxy failed:', error.message);
+    res.status(502).json({ error: 'Cover could not be loaded.' });
   }
 });
 
-app.get('/api/gutenberg-file', async (req, res) => {
+async function proxyBookText(req, res, { name, hosts, contentType }) {
   try {
     const targetUrl = new URL(String(req.query.url || ''));
-    if (targetUrl.protocol !== 'https:' || !['gutenberg.org', 'www.gutenberg.org'].includes(targetUrl.hostname)) {
-      return res.status(400).json({ error: 'Only Project Gutenberg URLs are allowed' });
+    if (targetUrl.protocol !== 'https:' || !hosts.includes(targetUrl.hostname)) {
+      return res.status(400).json({ error: `Only ${name} URLs are allowed` });
     }
-    const response = await fetch(targetUrl, { headers: { 'User-Agent': 'BookReader/1.0' } });
-    if (!response.ok) return res.status(response.status).json({ error: `Project Gutenberg returned ${response.status}` });
-    res.type('text/plain').send(await response.text());
+    const requestHeaders = {
+      'User-Agent': 'BookReader/1.0',
+      'Cache-Control': 'no-cache'
+    };
+    const response = await fetch(targetUrl, { headers: requestHeaders });
+    if (!response.ok) return res.status(response.status).json({ error: `${name} returned ${response.status}` });
+    res.set('Cache-Control', 'no-store');
+    res.type(contentType).send(await response.text());
   } catch (error) {
-    res.status(502).json({ error: 'Unable to fetch Project Gutenberg text', details: error.message });
+    res.status(502).json({ error: `Unable to fetch ${name} text`, details: error.message });
   }
-});
+}
+
+app.get('/api/standardebooks-file', (req, res) => proxyBookText(req, res, {
+  name: 'Standard Ebooks',
+  hosts: ['standardebooks.org'],
+  contentType: 'application/xhtml+xml'
+}));
+
+app.get('/api/gutenberg-file', (req, res) => proxyBookText(req, res, {
+  name: 'Project Gutenberg',
+  hosts: ['gutenberg.org', 'www.gutenberg.org'],
+  contentType: 'text/plain'
+}));
 
 app.listen(PORT, () => {
   console.log(`\n🚀 Server listening on http://localhost:${PORT}`);

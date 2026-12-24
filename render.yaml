@@ -15,7 +15,7 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: ELEVENLABS_API_KEY
+      - key: ELEVENLABS_API
         value: paused
       - key: ELEVENLABS_VOICE_ID
         sync: false

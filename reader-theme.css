@@ -52,8 +52,7 @@ body {
   font-family: 'EB Garamond', Georgia, serif;
 }
 
-.sidebar-left,
-.sidebar-right {
+.sidebar-left {
   background: var(--cream-light);
 }
 
@@ -127,52 +126,6 @@ body.dark .reader-controls .control-btn:hover {
   color: var(--accent);
 }
 
-.landing-page .chat-welcome h1 {
-  color: var(--text-primary);
-}
-
-.chat-suggestion,
-.chat-speech-card,
-.chat-speaking-reflection,
-.chat-composer {
-  border: 2px solid var(--text-primary);
-  background: var(--cream-light);
-  box-shadow: 3px 3px 0 var(--text-primary);
-}
-
-.chat-suggestion:hover {
-  background: var(--cream-dark);
-  box-shadow: 2px 2px 0 var(--text-primary);
-}
-
-.chat-composer:focus-within {
-  border-color: var(--accent);
-}
-
-.chat-composer button,
-.chat-inline-action {
-  border: 2px solid var(--text-primary);
-  background: var(--accent);
-  box-shadow: 2px 2px 0 var(--text-primary);
-}
-
-.chat-message-bubble {
-  border: 1px solid var(--border-color);
-  border-radius: 0;
-  background: var(--cream-light);
-}
-
-.chat-message.user .chat-message-bubble {
-  border-color: var(--accent);
-  background: var(--teal-bg, #dcefec);
-}
-
-body.dark .chat-message-bubble,
-body.dark .chat-message.user .chat-message-bubble {
-  background: var(--cream-dark);
-  color: var(--text-primary);
-}
-
 .modal,
 body.dark .modal {
   border: 2px solid var(--text-primary);
@@ -200,7 +153,6 @@ body.dark .library-modal .modal {
   align-items: center;
 }
 
-.library-header .library-upload-btn,
 .library-toolbar button {
   min-height: 42px;
   border: 2px solid var(--text-primary);
@@ -211,7 +163,6 @@ body.dark .library-modal .modal {
   font-weight: 700;
 }
 
-.library-header .library-upload-btn:hover,
 .library-toolbar button:hover {
   background: var(--spectrum-blue-500);
 }
@@ -258,11 +209,6 @@ body.dark .library-modal .modal {
 
 .library-modal .modal-close:hover {
   background: var(--cream-dark);
-}
-
-.upload-area {
-  border: 2px dashed var(--text-primary);
-  background: var(--cream-light);
 }
 
 .mobile-bottom-nav {
