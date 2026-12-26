@@ -865,6 +865,8 @@ async function speakBookFinderReply(text, purpose = 'reply') {
           bookFinder.pendingSpeechText = '';
           bookFinder.pendingSpeechPurpose = '';
         }
+        bookFinder.playbackBlocked = false;
+        releaseBookFinderAudio();
         bookFinder.error = '';
         updateBookFinderOrbState();
         return true;
@@ -913,10 +915,9 @@ async function speakBookFinderReply(text, purpose = 'reply') {
     bookFinder.audioPurpose = purpose;
     const played = await playBookFinderAudio();
     if (!played && !controller.signal.aborted) {
-      if (bookFinder.playbackBlocked) return false;
       const playbackError = new Error(bookFinder.error || 'AI companion audio could not play.');
       console.warn('AI companion audio could not play; trying browser speech:', playbackError);
-      releaseBookFinderAudio();
+      if (!bookFinder.playbackBlocked) releaseBookFinderAudio();
       return await speakWithBrowserFallback(playbackError);
     }
     if (played && bookFinder.pendingSpeechText === text) {

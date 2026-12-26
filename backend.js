@@ -1345,16 +1345,16 @@ app.get('/api/book-cover', async (req, res) => {
   }
 
   try {
-    const response = await fetch(coverUrl, {
+    const response = await fetchPublicCatalog(coverUrl, {
       headers: {
         'User-Agent': 'BookReader/1.0 (book cover)',
         'Cache-Control': 'no-cache'
       }
-    });
+    }, 3, 8000);
     if (!response.ok) return res.status(404).json({ error: 'Cover not found.' });
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.startsWith('image/')) return res.status(404).json({ error: 'Cover not available.' });
-    res.set('Cache-Control', 'no-store');
+    res.set('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
     res.set('Content-Type', contentType);
     res.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {

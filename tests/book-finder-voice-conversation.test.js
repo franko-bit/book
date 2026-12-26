@@ -238,9 +238,18 @@ test('landing Book Finder keeps listening when a reply is blocked by autoplay', 
       chatRequests.push(JSON.parse(JSON.stringify(messages)));
       return 'Mysteries are excellent. Do you prefer cozy clues or high-stakes twists?';
     },
+    releaseBookFinderAudio() {},
     setTimeout,
     speechRecognition: MockRecognition,
-    window: {},
+    window: {
+      YourBookBrowserTTS: {
+        speak: async () => {
+          throw Object.assign(new Error('User gesture required'), {
+            name: 'NotAllowedError'
+          });
+        }
+      }
+    },
     URL: {
       createObjectURL: () => `blob:welcome-${++audioId}`,
       revokeObjectURL: url => revokedUrls.push(url)
@@ -492,6 +501,7 @@ test('Book Finder falls back to browser speech in the saved language', async () 
     getBookFinderVoiceLanguage: () => 'fi-FI',
     getBookFinderVoiceLanguageLabel: () => 'Finnish',
     navigator: { language: 'en-US' },
+    releaseBookFinderAudio() {},
     setTimeout,
     updateBookFinderOrbState() {},
     window: {
@@ -540,6 +550,72 @@ test('Book Finder falls back to browser speech when downloaded audio is blocked 
   assert.equal(await context.speakBookFinderReply('A short greeting.'), true);
   assert.deepEqual(spoken, ['A short greeting.']);
   assert.equal(context.bookFinder.pendingSpeechText, '');
+});
+
+test('Book Finder automatically tries browser speech after fetched audio autoplay is denied', async () => {
+  const spoken = [];
+  const revokedUrls = [];
+  class MockAudio {
+    constructor(url) {
+      this.url = url;
+      this.currentTime = 0;
+    }
+    play() {
+      return Promise.reject(Object.assign(new Error('User gesture required'), {
+        name: 'NotAllowedError'
+      }));
+    }
+  }
+  const context = {
+    AbortController,
+    Audio: MockAudio,
+    BookAiRules: { landingBookFinder: { ttsProvider: 'elevenlabs' } },
+    bookFinder: {
+      active: true,
+      audio: null,
+      audioPurpose: '',
+      audioUrl: '',
+      error: '',
+      finishPlayback: null,
+      pendingSpeechPurpose: '',
+      pendingSpeechText: '',
+      playbackBlocked: false,
+      speaking: false
+    },
+    clearTimeout,
+    console: { error() {}, warn() {} },
+    fetch: async () => ({ ok: true, blob: async () => ({}) }),
+    getBookFinderVoiceLanguage: () => 'auto',
+    navigator: { language: 'en-US' },
+    releaseBookFinderAudio() {
+      if (context.bookFinder.audioUrl) revokedUrls.push(context.bookFinder.audioUrl);
+      context.bookFinder.audio = null;
+      context.bookFinder.audioUrl = '';
+      context.bookFinder.audioPurpose = '';
+      context.bookFinder.finishPlayback = null;
+    },
+    setTimeout,
+    updateBookFinderOrbState() {},
+    URL: {
+      createObjectURL: () => 'blob:greeting',
+      revokeObjectURL: url => revokedUrls.push(url)
+    },
+    window: {
+      YourBookBrowserTTS: {
+        async speak(text) {
+          spoken.push(text);
+        }
+      }
+    }
+  };
+  runInNewContext(`${browserSpeechSource}\n${audioPlaybackSource}`, context);
+
+  assert.equal(await context.speakBookFinderReply('Hi, I’m Amani.', 'greeting'), true);
+  assert.deepEqual(spoken, ['Hi, I’m Amani.']);
+  assert.equal(context.bookFinder.playbackBlocked, false);
+  assert.equal(context.bookFinder.pendingSpeechText, '');
+  assert.equal(context.bookFinder.audio, null);
+  assert.deepEqual(revokedUrls, ['blob:greeting']);
 });
 
 test('Book Finder keeps fetched audio available for a click after autoplay is denied', async () => {
